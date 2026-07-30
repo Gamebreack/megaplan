@@ -60,16 +60,86 @@ exit $EXIT_CODE
 """
 
 
+COMMIT_MSG_HOOK_SCRIPT = """#!/bin/bash
+# Megaplan commit-msg hook — one B-item per commit.
+#
+# When the staged diff touches docs/megaplan/backlog-items/*.md or a status row
+# in backlog.md, the message must be `<type>(<ID>): <summary>` and the commit may
+# change at most one B-item's status. Bypass loudly with [megaplan skip].
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT=""
+DIR="$SCRIPT_DIR"
+while [ "$DIR" != "/" ]; do
+    if [ -f "$DIR/AGENTS.md" ] || [ -d "$DIR/.git" ]; then
+        REPO_ROOT="$DIR"
+        break
+    fi
+    DIR="$(dirname "$DIR")"
+done
+
+if [ -z "$REPO_ROOT" ]; then
+    echo "Error: Could not find project root (no AGENTS.md or .git/ found in any parent directory)." >&2
+    exit 1
+fi
+
+if [ ! -f "$REPO_ROOT/docs/megaplan/backlog.md" ]; then
+    exit 0
+fi
+
+VALIDATOR="$REPO_ROOT/scripts/megaplan/validate_backlog.py"
+if [ ! -f "$VALIDATOR" ]; then
+    VALIDATOR="$REPO_ROOT/scripts/validate_backlog.py"
+fi
+
+if ! python3 "$VALIDATOR" "$REPO_ROOT" --commit-msg "$1"; then
+    echo ""
+    echo "Megaplan commit-msg check FAILED. Commit blocked."
+    exit 1
+fi
+
+exit 0
+"""
+
+HOOKS = {"pre-commit": HOOK_SCRIPT, "commit-msg": COMMIT_MSG_HOOK_SCRIPT}
+
+
+def install_hooks(repo_root, *, force=False):
+    """Install every megaplan hook into `repo_root/.git/hooks`.
+
+    Existing hooks are preserved unless `force` — a user may have customised
+    them. Returns {hook_name: "installed"|"preserved"}.
+    """
+    git_hooks_dir = os.path.join(repo_root, ".git", "hooks")
+    if not os.path.isdir(git_hooks_dir):
+        raise FileNotFoundError(
+            f".git/hooks/ not found at {git_hooks_dir}. Are you in a git repository?"
+        )
+
+    results = {}
+    for name, script in HOOKS.items():
+        target = os.path.join(git_hooks_dir, name)
+        if os.path.exists(target) and not force:
+            results[name] = "preserved"
+            continue
+        with open(target, "w") as f:
+            f.write(script)
+        os.chmod(target, os.stat(target).st_mode | stat.S_IEXEC)
+        results[name] = "installed"
+    return results
+
+
 def main():
     import argparse
 
-    parser = argparse.ArgumentParser(description="Install Megaplan pre-commit hook")
+    parser = argparse.ArgumentParser(description="Install the Megaplan git hooks")
     parser.add_argument(
         "-y",
         "--yes",
         "--force",
         action="store_true",
-        help="Overwrite existing hook without prompting",
+        help="Overwrite existing hooks without prompting",
     )
     args = parser.parse_args()
 
@@ -86,12 +156,11 @@ def main():
         )
         sys.exit(1)
 
-    hooks_target = os.path.join(git_hooks_dir, "pre-commit")
-
-    if os.path.exists(hooks_target) and not args.yes:
+    existing = [n for n in HOOKS if os.path.exists(os.path.join(git_hooks_dir, n))]
+    if existing and not args.yes:
         try:
             overwrite = input(
-                f"pre-commit hook already exists at {hooks_target}. Overwrite? [y/N] "
+                f"These hooks already exist: {', '.join(existing)}. Overwrite? [y/N] "
             )
             if overwrite.lower() != "y":
                 print("Aborted.")
@@ -103,15 +172,12 @@ def main():
             )
             sys.exit(1)
 
-    with open(hooks_target, "w") as f:
-        f.write(HOOK_SCRIPT)
-
-    st = os.stat(hooks_target)
-    os.chmod(hooks_target, st.st_mode | stat.S_IEXEC)
-
-    print(f"Megaplan pre-commit hook installed at {hooks_target}")
+    results = install_hooks(repo_root, force=True)
+    for name, status in results.items():
+        print(f"Megaplan {name} hook {status} at {os.path.join(git_hooks_dir, name)}")
     print(
-        "The hook will run validate_backlog.py on every commit to validate the backlog, glossary, and active workflow gates."
+        "pre-commit validates every docs/megaplan/ tree; commit-msg enforces one "
+        "B-item per commit."
     )
 
 

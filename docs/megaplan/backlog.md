@@ -46,5 +46,5 @@ Notes section. Don't leave it `in-progress` — mark it `done` and list the drif
 | D-B7 | Extract Layer 3 / the AI wiki | review | — | — | [D-B7](backlog-items/D-B7.md) |
 | D-B8 | Bootstrap by clone-and-copy; delete `bootstrap.ps1` | review | — | D-B2, D-B7 | [D-B8](backlog-items/D-B8.md) |
 | D-B9 | Collapse `SKILL.md` to a pointer; single-source `AGENTS.md` | review | — | D-B7 | [D-B9](backlog-items/D-B9.md) |
-| D-B10 | Pre-commit hook enforces one commit per B-item | pending | — | D-B5 | [D-B10](backlog-items/D-B10.md) |
+| D-B10 | Pre-commit hook enforces one commit per B-item | review | — | D-B5 | [D-B10](backlog-items/D-B10.md) |
 | D-B11 | Validate every `docs/megaplan/` tree in the repo | review | — | — | [D-B11](backlog-items/D-B11.md) |

@@ -2,6 +2,7 @@
 import argparse
 import os
 import re
+import subprocess
 import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -231,6 +232,205 @@ def discover_backlog_trees(repo_root):
         if megaplan == "megaplan" and docs == "docs":
             found.add(os.path.realpath(project))
     return sorted(found)
+
+
+# --------------------------------------------------------------------------- #
+# commit-msg gate: one B-item per commit
+# --------------------------------------------------------------------------- #
+
+ITEM_ID = r"[a-zA-Z0-9]+-B[0-9]+(?:\.B[0-9]+)?"
+COMMIT_MSG_RE = re.compile(
+    r"^[a-z]+(?:\([^)]*\))?!?\((" + ITEM_ID + r")\):\s+\S"
+    r"|^[a-z]+\((" + ITEM_ID + r")\):\s+\S"
+)
+SKIP_TOKEN = "[megaplan skip]"
+BYPASS_LOG_REL = os.path.join("docs", "megaplan", ".hook-bypass.log")
+COMMIT_MSG_FORMAT_HINT = (
+    "commit-msg: a commit that changes B-item status must be titled "
+    "`<type>(<ID>): <summary>` — e.g. `feat(D-B1): add the thing`."
+)
+# A brand-new row/file at anything other than `pending` is a status declaration.
+_INITIAL_STATUSES = {"pending", "—", "-", ""}
+
+
+def _git_out(repo_root, *args):
+    result = subprocess.run(
+        ["git", *args], cwd=repo_root, capture_output=True, text=True, timeout=60
+    )
+    return result.stdout if result.returncode == 0 else ""
+
+
+def _row_statuses(diff, sign):
+    """Map ID -> status for every `sign`-prefixed backlog index row in `diff`."""
+    out = {}
+    for line in diff.splitlines():
+        if not line.startswith(sign) or line.startswith(sign * 2):
+            continue
+        cells = [c.strip() for c in line[1:].split("|")]
+        if len(cells) < 4:
+            continue
+        item_id = re.sub(r"[*_`]", "", cells[1]).strip()
+        link = re.match(r"^\[([^\]]+)\]\(", item_id)
+        if link:
+            item_id = link.group(1).strip()
+        if re.fullmatch(ITEM_ID, item_id):
+            out[item_id] = re.sub(r"[*_`]", "", cells[3]).strip().lower()
+    return out
+
+
+def staged_backlog_paths(repo_root):
+    """Staged paths that are a backlog index or a B-item detail file."""
+    names = _git_out(repo_root, "diff", "--cached", "--name-only").splitlines()
+    return [
+        n
+        for n in names
+        if n.endswith("docs/megaplan/backlog.md")
+        or ("docs/megaplan/backlog-items/" in n and n.endswith(".md"))
+    ]
+
+
+def staged_status_changes(repo_root):
+    """Return the set of B-item IDs whose status changes in the staged diff."""
+    changed = set()
+
+    index_diff = _git_out(
+        repo_root, "diff", "--cached", "-U0", "--", "*docs/megaplan/backlog.md"
+    )
+    before, after = _row_statuses(index_diff, "-"), _row_statuses(index_diff, "+")
+    for item_id, status in after.items():
+        if item_id in before:
+            if before[item_id] != status:
+                changed.add(item_id)
+        elif status not in _INITIAL_STATUSES:
+            changed.add(item_id)
+
+    for path in staged_backlog_paths(repo_root):
+        if not ("docs/megaplan/backlog-items/" in path and path.endswith(".md")):
+            continue
+        item_id = os.path.splitext(os.path.basename(path))[0]
+        if not re.fullmatch(ITEM_ID, item_id):
+            continue
+        diff = _git_out(repo_root, "diff", "--cached", "-U0", "--", path)
+        old = new = None
+        for line in diff.splitlines():
+            if line.startswith(("+++", "---")) or "| status |" not in line.lower():
+                continue
+            cells = [c.strip() for c in line[1:].split("|")]
+            if len(cells) < 3:
+                continue
+            value = re.sub(r"[*_`]", "", cells[2]).strip().lower()
+            if line.startswith("-"):
+                old = value
+            elif line.startswith("+"):
+                new = value
+        if new is not None and (old != new) and (old is not None or new not in _INITIAL_STATUSES):
+            changed.add(item_id)
+
+    return changed
+
+
+def _requests_skip(title, message):
+    """True when the message *asks* to bypass the gate.
+
+    The token is a directive, not a substring: it counts in the subject line or
+    alone on a line of its own. Prose that merely mentions `[megaplan skip]` —
+    a commit documenting the escape hatch, for instance — does not bypass it.
+    """
+    if SKIP_TOKEN in title:
+        return True
+    return any(line.strip() == SKIP_TOKEN for line in message.splitlines())
+
+
+def _record_bypass(repo_root, message):
+    """Append the bypass to `docs/megaplan/.hook-bypass.log`."""
+    log_path = os.path.join(repo_root, BYPASS_LOG_REL)
+    try:
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        head = _git_out(repo_root, "rev-parse", "--short", "HEAD").strip() or "unknown"
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(f"{head}\t{SKIP_TOKEN}\t{message.strip().splitlines()[0]}\n")
+    except OSError:
+        pass  # never block a commit because the log could not be written
+    return log_path
+
+
+def check_commit_msg(msg_path, repo_root="."):
+    """The `commit-msg` gate. Returns a process exit code.
+
+    A commit whose staged diff does not touch the backlog is unaffected. One that
+    does must be titled `<type>(<ID>): <summary>`, must change at most one
+    B-item's status, and must name that item. `[megaplan skip]` bypasses the gate
+    loudly and is recorded.
+    """
+    try:
+        with open(msg_path, "r", encoding="utf-8") as f:
+            message = f.read()
+    except OSError as e:
+        print(f"commit-msg: could not read {msg_path}: {e}", file=sys.stderr)
+        return 1
+
+    title = next(
+        (
+            line
+            for line in message.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ),
+        "",
+    )
+
+    if not staged_backlog_paths(repo_root):
+        return 0  # not a backlog commit — out of scope by design
+
+    if _requests_skip(title, message):
+        log_path = _record_bypass(repo_root, message)
+        print("", file=sys.stderr)
+        print(
+            "  !!  WARNING: megaplan skip — the one-commit-per-B-item gate was "
+            "BYPASSED.",
+            file=sys.stderr,
+        )
+        print(
+            f"  !!  Recorded in {os.path.relpath(log_path, repo_root)}. "
+            "Remove '[megaplan skip]' to enforce it.",
+            file=sys.stderr,
+        )
+        print("", file=sys.stderr)
+        return 0
+
+    changed = staged_status_changes(repo_root)
+    match = COMMIT_MSG_RE.match(title)
+    if not match:
+        print(COMMIT_MSG_FORMAT_HINT, file=sys.stderr)
+        print(f"  got: {title!r}", file=sys.stderr)
+        if changed:
+            print(
+                f"  status changes staged for: {', '.join(sorted(changed))}",
+                file=sys.stderr,
+            )
+        print(f"  bypass with '{SKIP_TOKEN}' in the message.", file=sys.stderr)
+        return 1
+    named = match.group(1) or match.group(2)
+
+    if len(changed) > 1:
+        print(
+            "commit-msg: this commit changes the status of "
+            f"{len(changed)} B-items: {', '.join(sorted(changed))}. "
+            "Split it — one B-item per commit.",
+            file=sys.stderr,
+        )
+        print(f"  bypass with '{SKIP_TOKEN}' in the message.", file=sys.stderr)
+        return 1
+
+    if changed and named not in changed:
+        print(
+            f"commit-msg: the message names {named} but the staged status change "
+            f"is for {', '.join(sorted(changed))}.",
+            file=sys.stderr,
+        )
+        print(f"  bypass with '{SKIP_TOKEN}' in the message.", file=sys.stderr)
+        return 1
+
+    return 0
 
 
 def validate_tree(project_root, run_verifier=False):
@@ -511,7 +711,15 @@ def main():
         help="Validate every docs/megaplan/ tree under the given root, not just "
         "the root one.",
     )
+    parser.add_argument(
+        "--commit-msg",
+        metavar="MSGFILE",
+        help="Run the commit-msg gate against MSGFILE (used by the git hook).",
+    )
     args = parser.parse_args()
+
+    if args.commit_msg:
+        sys.exit(check_commit_msg(args.commit_msg, args.project_root))
 
     if args.all:
         sys.exit(_main_all(args.project_root, args.run_verifier))
