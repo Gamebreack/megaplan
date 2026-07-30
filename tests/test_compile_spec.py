@@ -2,41 +2,13 @@
 
 import os
 import sys
+
 import pytest
 
 sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
 )
 import compile_spec
-
-
-def test_parse_front_matter():
-    text = "---\nmodule: auth\n---\n# Title\nBody content"
-    meta, body = compile_spec.parse_front_matter(text)
-    assert meta == {"module": "auth"}
-    assert body.strip() == "# Title\nBody content"
-
-
-def test_parse_front_matter_no_yaml():
-    text = "# Title\nNo yaml frontmatter"
-    meta, body = compile_spec.parse_front_matter(text)
-    assert meta == {}
-    assert body.strip() == text
-
-
-def test_build_wiki_context_word_boundary(tmp_path):
-    wiki_dir = tmp_path / "docs" / "megaplan" / "wiki" / "architecture"
-    wiki_dir.mkdir(parents=True)
-    page = wiki_dir / "arch.md"
-    page.write_text("---\nmodule: app\n---\n# App Arch\nArchitecture details")
-
-    # Should match 'app' as a standalone word
-    ctx = compile_spec.build_wiki_context(str(tmp_path), "This is our app specification")
-    assert "App Arch" in ctx
-
-    # Should NOT match 'app' inside 'apple' or 'application'
-    ctx_no_match = compile_spec.build_wiki_context(str(tmp_path), "This is an application spec")
-    assert ctx_no_match == ""
 
 
 def test_compile_spec_full_file_generation(tmp_path):
@@ -79,3 +51,40 @@ def test_compile_spec_missing_acceptance_criteria_raises(tmp_path):
     with pytest.raises(ValueError) as exc:
         compile_spec.compile_spec(str(item_file), spec_output_path=spec_out)
     assert "No acceptance criteria" in str(exc.value)
+
+
+# --------------------------------------------------------------------------- #
+# D-B7: the wiki subsystem is extracted from core
+# --------------------------------------------------------------------------- #
+
+
+def test_spec_contains_no_wiki_context_section(tmp_path):
+    """`SPEC.md` carries no wiki context, and the builder is gone from core."""
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    wiki_dir = tmp_path / "docs" / "megaplan" / "wiki" / "architecture"
+    wiki_dir.mkdir(parents=True)
+    (wiki_dir / "arch.md").write_text(
+        "---\nmodule: app\n---\n# App Arch\nArchitecture details\n"
+    )
+
+    item_dir = tmp_path / "docs" / "megaplan" / "backlog-items"
+    item_dir.mkdir(parents=True)
+    item_file = item_dir / "0-B1.md"
+    item_file.write_text(
+        "# 0-B1: app item\n\n"
+        "## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n\n"
+        "## Outcome\nThe app works.\n\n"
+        "## Scope\n- [x] app change\n\n"
+        "## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | t.py | c |\n\n"
+        "## Verification & Acceptance Criteria\n- [x] Criteria 1\n"
+    )
+    spec_out = str(tmp_path / "SPEC.md")
+    compile_spec.compile_spec(str(item_file), spec_output_path=spec_out)
+
+    with open(spec_out, "r", encoding="utf-8") as f:
+        compiled = f.read()
+    assert "Prior Context" not in compiled
+    assert "wiki" not in compiled.lower(), f"wiki context leaked into SPEC.md:\n{compiled}"
+    assert not hasattr(compile_spec, "build_wiki_context"), (
+        "build_wiki_context must be removed from compile_spec"
+    )

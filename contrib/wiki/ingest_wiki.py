@@ -7,7 +7,7 @@ git/JSON work; no judgment, no LLM. Idempotent: re-running for the same item
 refreshes its record without touching other items or the agent-authored `pages`.
 
 Usage:
-    python scripts/ingest_wiki.py <path_to_b_item.md>
+    python contrib/wiki/ingest_wiki.py <path_to_b_item.md>
 """
 import json
 import os
@@ -15,6 +15,16 @@ import subprocess
 import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+# The core megaplan scripts stay in <repo>/scripts/; the add-on reads from
+# them but is never imported by them.
+sys.path.append(
+    os.path.join(
+        os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        ),
+        "scripts",
+    )
+)
 from _mdparse import extract_id, find_repo_root
 from _wiki_map import suggest_pages
 

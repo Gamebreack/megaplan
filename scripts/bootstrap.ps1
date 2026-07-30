@@ -9,7 +9,7 @@
 # .PARAMETER ProjectDir
 #    Project directory to install into. Default: current directory.
 # .PARAMETER WithWiki
-#    Also lay out the opt-in AI wiki templates.
+#    Removed. Errors with a pointer to contrib/wiki/ in the megaplan repo.
 # .PARAMETER Force
 #    Overwrite existing files.
 # .PARAMETER FromLocal
@@ -54,20 +54,13 @@ $Layout = @{
     "templates/adr.md"                 = "docs/megaplan/adr/_template.md"
 }
 
-# Wiki layout (only laid out with -WithWiki)
-$WikiLayout = @{
-    "templates/wiki/INDEX.md"          = "docs/megaplan/wiki/INDEX.md"
-    "templates/wiki/architecture.md"   = "docs/megaplan/wiki/architecture.md"
-    "templates/wiki/contract.md"       = "docs/megaplan/wiki/contract.md"
-    "templates/wiki/decision.md"       = "docs/megaplan/wiki/decision.md"
-    "templates/wiki/notes.md"          = "docs/megaplan/wiki/notes.md"
-}
+$WithWikiRemovedMsg = "Error: -WithWiki was removed. The AI wiki is now an optional add-on at contrib/wiki/ in the megaplan repo; copy it in by hand if you want it."
 
 # Framework scripts (all go to scripts/megaplan/ in the user project)
 $Scripts = @(
-    "_mdparse.py", "_wiki_map.py", "compile_spec.py",
-    "validate_backlog.py", "validate_wiki.py", "verify_workflow.py",
-    "ingest_wiki.py", "setup_hooks.py", "megaplan.py", "bootstrap.py"
+    "_mdparse.py", "compile_spec.py",
+    "validate_backlog.py", "verify_workflow.py",
+    "setup_hooks.py", "megaplan.py", "bootstrap.py"
 )
 
 # Path rewrites: applied in descending-from-length order during file copy
@@ -80,7 +73,6 @@ $PathRewrites = @(
     @{ From = "templates/backlog-item.md"; To = "docs/megaplan/backlog-items/_template.md" }
     @{ From = "templates/adr.md"; To = "docs/megaplan/adr/_template.md" }
     @{ From = "examples/simple-todo-api/"; To = "https://github.com/Gamebreack/megaplan/tree/main/examples/simple-todo-api/" }
-    @{ From = "templates/wiki/"; To = "docs/megaplan/wiki/" }
 )
 
 # Pre-commit hook (bash script; requires Git Bash on Windows)
@@ -265,14 +257,10 @@ function Apply-PathRewrites {
 }
 
 function Copy-LayoutFiles {
-    param([string]$SrcDir, [string]$ProjectDir, [switch]$IncludeWiki, [switch]$ForceOverwrite)
+    param([string]$SrcDir, [string]$ProjectDir, [switch]$ForceOverwrite)
 
-    # Merge layout with optional wiki entries
     $allLayout = @{}
     $Layout.GetEnumerator() | ForEach-Object { $allLayout[$_.Key] = $_.Value }
-    if ($IncludeWiki) {
-        $WikiLayout.GetEnumerator() | ForEach-Object { $allLayout[$_.Key] = $_.Value }
-    }
 
     $written = 0
     $skipped = 0
@@ -368,6 +356,11 @@ function Write-IntegrityManifest {
 }
 
 function Main {
+    if ($WithWiki) {
+        Write-Error $WithWikiRemovedMsg
+        return 1
+    }
+
     $resolvedDir = [System.IO.Path]::GetFullPath($ProjectDir)
 
     # 1. Resolve version
@@ -394,7 +387,7 @@ function Main {
     }
 
     # 3. Lay out files
-    Copy-LayoutFiles -SrcDir $srcDir -ProjectDir $resolvedDir -IncludeWiki:$WithWiki -ForceOverwrite:$Force
+    Copy-LayoutFiles -SrcDir $srcDir -ProjectDir $resolvedDir -ForceOverwrite:$Force
     Write-IntegrityManifest -ProjectDir $resolvedDir -LayoutMap $Layout -ScriptList $Scripts
 
     # 4. Install pre-commit hook

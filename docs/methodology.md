@@ -3,6 +3,8 @@
 
 Full reference for the Megaplan plan-tracking system. See `AGENTS.md` for the condensed agent-facing version and `README.md` for the quick start.
 
+Canonical path: `docs/methodology.md`.
+
 ---
 
 ## Quick start (adopting megaplan in a project)
@@ -15,7 +17,7 @@ curl -sSL https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/boo
 
 The bootstrap resolves the latest release version automatically (falling back to `main` if the GitHub API is unreachable), downloads the framework archive, lays out the files into the project, installs the pre-commit hook, and runs a self-test.
 
-Flags: `--with-wiki` (also lay out the opt-in AI wiki templates), `--force` (overwrite existing files), `--ref v2.0.0` (pin a version), `--from-local PATH` (use a local framework checkout for development), `--project-dir PATH` (install into a different directory). Re-runs are idempotent.
+Flags: `--force` (overwrite existing files), `--ref v2.0.0` (pin a version), `--from-local PATH` (use a local framework checkout for development), `--project-dir PATH` (install into a different directory). Re-runs are idempotent.
 
 Verify the install any time:
 
@@ -270,8 +272,6 @@ If any condition is missing, skip the ADR. Store ADRs at `docs/megaplan/adr/ADR-
 | Using `superseded` to hide decisions | Always keep superseded items — they explain why things changed |
 | Speculating future scope into the backlog | Adds noise; scope cycles when they start, not earlier |
 | Missing AGENTS.md at project root | Methodology has no teeth across sessions |
-| Setting `Wiki-Impact: none` to skip a real architectural change | The escape hatch is for genuinely no-impact items; abusing it starves the AI wiki and defeats Layer 3 |
-| Treating the AI wiki as a source of truth | It is derived/disposable — trusting stale wiki prose over code/source docs propagates confidently-wrong context |
 
 ---
 
@@ -290,75 +290,14 @@ Multi-stage verification runs inside the execution sandbox:
 
 Run with `python scripts/verify_workflow.py check <b_item> --run-verifier`.
 
-### 3. Automated Ingestion Loop (Layer 3)
-During the `document (post)` step, verify documentation artifacts and refresh the AI wiki:
+### 3. Documentation Check (Layer 3)
+During the `document (post)` step, verify the documentation artifacts:
 - Backlog index and detail file are dual-updated
 - Glossary reflects implemented changes
 - Links between backlog items are valid
-- The **AI wiki** is ingested (see below)
 
 Enforced by the gate script at the `document (post) → COMPLETE` transition.
 
-#### The AI Wiki (`docs/megaplan/wiki/`)
-
-The wiki is **AI-targeted documentation** — a machine-maintained context store the
-coding agent reads at session start to load a project's accumulated architecture,
-contracts, decisions and gotchas, instead of re-deriving them every time. It is
-distinct from the **human-targeted** docs (`docs/methodology.md`, `AGENTS.md`,
-`backlog.md`, `glossary.md`, `adr/`), which remain the sources of truth.
-
-**Golden rule:** the wiki is **derived and disposable**. If it disagrees with the
-code or a human-facing source doc, the source wins and the wiki is stale — re-ingest.
-It never becomes an authority; it augments dual-update, it does not replace it.
-
-Ingestion is split into a deterministic half and an authored half:
-- **Deterministic** — `scripts/ingest_wiki.py <b_item>` records which files changed
-  and at which commit into `wiki/_meta/manifest.json`. It also calls
-  `scripts/_wiki_map.py → suggest_pages(repo_root, touched_files)` to compute a
-  `suggested_pages` field on the manifest entry — a list of
-  `(wiki_relpath, [h2_anchors])` tuples derived from a deterministic
-  module-slug → page mapping. The function has no judgment; re-runs are
-  idempotent. The agent decides what to do with each suggestion.
-- **Authored** — during `document (post)`, review the `suggested_pages` list as a
-  starting point, then patch only the heading-anchored subsections of the wiki
-  pages you decide to update (create a page if a module has none), and list the
-  pages you touched under `manifest.json → items[<id>].pages`. Decision digests
-  **link** to the canonical ADR — never restate its rationale. The `pages[]`
-  field is the agent's authored decision; `suggested_pages` is the script's
-  deterministic suggestion. The two are kept separate so re-ingestion never
-  silently overwrites an authored decision.
-
-The wiki is **opt-in**: gates and checks are no-ops until `docs/megaplan/wiki/`
-exists. `scripts/validate_wiki.py` verifies structure (manifest well-formed,
-front-matter parses, refs resolve) — it cannot verify that authored prose is
-*true*, so an agent must still read wiki context skeptically. Compiled `SPEC.md`
-feeds the matching wiki pages forward as a bounded "Prior Context" section.
-
-A B-item whose work genuinely changes no architecture may set `| Wiki-Impact | none |`
-in its Metadata to waive the ingestion-record requirement.
-
-**Advisories vs gates.** Structural validation (manifest well-formed, front-matter
-parses, refs resolve) is **blocking** — manifest corruption is a real bug. The
-ingestion record (missing or stale entry) is **advisory** — the wiki is
-derived/disposable, and forcing every B-item to populate it would invert the
-source-wins relationship. Three non-blocking signals surface stale state
-without blocking the gate (see `ADR-001`):
-
-- **Per-cycle waiver rate** — `validate_backlog.py → waiver_advisory(repo_root)`
-  reports `<cycle>: <n>/<m> B-items waived Wiki-Impact (<pct>%)`. Surfaced
-  via `validate_backlog` and printed to stderr. No threshold; the human/agent
-  judges.
-- **Per-item freshness lag** — `validate_backlog.py → freshness_advisory(repo_root)`
-  reports `<id>: <n> commits behind HEAD (recorded <sha>)`. Surfaced via
-  `validate_backlog` and per-item in `verify_workflow.py check` at
-  `document (post) → COMPLETE`. No threshold; staleness is visible, not gated.
-- **Per-item wiki reminder** — `verify_workflow.py → check_layer3_wiki` prints
-  `Layer 3 advisory (wiki): ...` to stderr when the manifest entry is missing
-  or stale, or when `suggested_pages` is populated but `pages[]` is empty. The
-  reminder is a hint, not a gate: agents can either patch the wiki and
-  re-ingest, or set `Wiki-Impact: none` to silence it.
-
-The 3-Layer gate at `document (post) → COMPLETE` enforces the structural check
-(blocking) and surfaces the three advisories. It does **not** block on
-ingestion record state.
-
+The AI wiki that used to live here is an optional add-on; see
+[`contrib/wiki/README.md`](../contrib/wiki/README.md) for what it was and why it
+was extracted.

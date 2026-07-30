@@ -145,8 +145,7 @@ Before advancing a workflow step, run the gate script:
 | Layer 3 | doc → COMPLETE | Backlog + glossary dual-updated; scope checkboxes verified |
 
 Install pre-commit hooks: `python scripts/megaplan/setup_hooks.py`
-See `docs/methodology.md` for the full 3-Layer reference (incl. the AI wiki:
-derived/disposable, source docs win; waive with `Wiki-Impact: none`).
+See `docs/methodology.md` for the full 3-Layer reference.
 
 ## Anti-patterns
 
@@ -163,7 +162,7 @@ derived/disposable, source docs win; waive with `Wiki-Impact: none`).
 * Bugs: `<CYCLE>-B<N>.B<M>` (parent B-item N, sequential bug M)
 * Startup checks:
   1. Compile to `SPEC.md` (`python scripts/megaplan/compile_spec.py <path_to_b_item>`)
-  2. Read source B-item, `docs/megaplan/glossary.md`, and the AI wiki if present (`docs/megaplan/wiki/INDEX.md`)
+  2. Read source B-item and `docs/megaplan/glossary.md`
   3. Ensure dependencies are `done`
   4. Follow workflow (Red before Green unless Exception applies)
   5. Run `python scripts/megaplan/megaplan.py check <b_item_path>` before advancing each step

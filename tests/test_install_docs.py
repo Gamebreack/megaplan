@@ -135,7 +135,7 @@ def test_self_test_failure_exit_code_nonzero(tmp_path):
     (project_dir / ".git").mkdir()
     (project_dir / ".git" / "hooks").mkdir()
     bootstrap.lay_out_framework(
-        str(REPO_ROOT), str(project_dir), with_wiki=False, force=False
+        str(REPO_ROOT), str(project_dir), force=False
     )
     manifest = project_dir / "docs" / "megaplan" / ".integrity-manifest.json"
     if manifest.exists():
@@ -173,3 +173,46 @@ def test_no_scripts_megaplan_tracked_in_repo():
         text=True,
     )
     assert result.stdout.strip() == "", f"Found tracked files under scripts/megaplan/: {result.stdout}"
+
+
+# --------------------------------------------------------------------------- #
+# D-B7: no core script depends on the extracted wiki add-on
+# --------------------------------------------------------------------------- #
+
+
+def test_no_core_script_imports_contrib():
+    """No core script imports the extracted wiki add-on.
+
+    A prose pointer to `contrib/wiki/` is fine (bootstrap prints one when
+    `--with-wiki` is used); an *import* or a `sys.path` entry is not.
+    """
+    import ast
+
+    WIKI_MODULES = {"ingest_wiki", "validate_wiki", "_wiki_map"}
+    offenders = []
+    for py in sorted((REPO_ROOT / "scripts").glob("*.py")):
+        text = py.read_text()
+        tree = ast.parse(text)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            else:
+                continue
+            for name in names:
+                root = name.split(".")[0]
+                if root in WIKI_MODULES or root == "contrib":
+                    offenders.append(f"{py.name}: imports {name}")
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if "sys.path" in line and "contrib" in line:
+                offenders.append(f"{py.name}:{lineno}: sys.path points at contrib/")
+    assert not offenders, f"core scripts still depend on the wiki add-on: {offenders}"
+
+    for gone in ("ingest_wiki.py", "validate_wiki.py", "_wiki_map.py"):
+        assert not (REPO_ROOT / "scripts" / gone).exists(), (
+            f"scripts/{gone} must move to contrib/wiki/"
+        )
+    assert (REPO_ROOT / "contrib" / "wiki" / "README.md").exists(), (
+        "contrib/wiki/README.md pointer must exist"
+    )

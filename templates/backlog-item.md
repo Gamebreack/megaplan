@@ -9,7 +9,6 @@
 | Workflow Step | document (pre) |
 | Owner | — |
 | Verification | TDD |
-| Wiki-Impact | none |
 | Depends on | — |
 | Target | — |
 | Last updated | YYYY-MM-DD |

@@ -1,11 +1,14 @@
-"""Unit tests for `scripts/validate_wiki.py`."""
+"""Unit tests for `contrib/wiki/validate_wiki.py`."""
 
 import json
 import os
 import sys
 
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 sys.path.append(
-    os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
+    os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "..", "scripts")
+    )
 )
 import validate_wiki
 

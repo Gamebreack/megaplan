@@ -53,24 +53,17 @@ LAYOUT = [
     ("templates/adr.md", "docs/megaplan/adr/_template.md"),
 ]
 
-# Wiki template files (only laid out with --with-wiki).
-WIKI_LAYOUT = [
-    ("templates/wiki/INDEX.md", "docs/megaplan/wiki/INDEX.md"),
-    ("templates/wiki/architecture.md", "docs/megaplan/wiki/architecture.md"),
-    ("templates/wiki/contract.md", "docs/megaplan/wiki/contract.md"),
-    ("templates/wiki/decision.md", "docs/megaplan/wiki/decision.md"),
-    ("templates/wiki/notes.md", "docs/megaplan/wiki/notes.md"),
-]
+WITH_WIKI_REMOVED_MSG = (
+    "Error: --with-wiki was removed. The AI wiki is now an optional add-on at "
+    "contrib/wiki/ in the megaplan repo; copy it in by hand if you want it."
+)
 
 # Framework scripts, all under scripts/megaplan/ in the user's project.
 SCRIPT_FILES = [
     "_mdparse.py",
-    "_wiki_map.py",
     "compile_spec.py",
     "validate_backlog.py",
-    "validate_wiki.py",
     "verify_workflow.py",
-    "ingest_wiki.py",
     "setup_hooks.py",
     "megaplan.py",
     "bootstrap.py",
@@ -212,7 +205,6 @@ USER_PROJECT_PATH_REWRITES = [
     ("templates/backlog-item.md", "docs/megaplan/backlog-items/_template.md"),
     ("templates/adr.md", "docs/megaplan/adr/_template.md"),
     ("examples/simple-todo-api/", "https://github.com/Gamebreack/megaplan/tree/main/examples/simple-todo-api/"),
-    ("templates/wiki/", "docs/megaplan/wiki/"),
 ]
 
 
@@ -390,7 +382,7 @@ def _update_manifest_hook_hash(project_dir, hook_path):
         json.dump(manifest, f, indent=2)
 
 
-def lay_out_framework(src, project_dir, *, with_wiki=False, force=False, framework_root=None):
+def lay_out_framework(src, project_dir, *, force=False, framework_root=None):
     """Copy the framework files from `src` into `project_dir`.
 
     When *project_dir* differs from *framework_root* (detected via
@@ -408,8 +400,6 @@ def lay_out_framework(src, project_dir, *, with_wiki=False, force=False, framewo
         Path to the framework source directory.
     project_dir : str
         Path to the target project directory.
-    with_wiki : bool
-        Also lay out wiki template files.
     force : bool
         Overwrite existing files.
     framework_root : str or None
@@ -452,8 +442,6 @@ def lay_out_framework(src, project_dir, *, with_wiki=False, force=False, framewo
             ).hexdigest()
 
     results = []
-    if with_wiki:
-        layouts.extend(WIKI_LAYOUT)
     for src_rel, dst_rel in layouts:
         src_path = os.path.join(src, src_rel)
         dst_path = os.path.join(project_dir, dst_rel)
@@ -594,7 +582,7 @@ def main():
     parser.add_argument(
         "--with-wiki",
         action="store_true",
-        help="Also lay out the AI wiki templates (opt-in feature).",
+        help=argparse.SUPPRESS,  # removed; errors with a pointer to contrib/wiki/
     )
     parser.add_argument(
         "--force",
@@ -617,6 +605,10 @@ def main():
         help="Skip the pre-commit hook install.",
     )
     args = parser.parse_args()
+
+    if args.with_wiki:
+        print(WITH_WIKI_REMOVED_MSG, file=sys.stderr)
+        return 1
 
     project_dir = os.path.abspath(args.project_dir)
 
@@ -659,9 +651,7 @@ def main():
 def _do_install(src, project_dir, version, args):
     """Run the lay-out, hook install, and self-test. Returns process exit code."""
     # 3. Lay out.
-    results = lay_out_framework(
-        src, project_dir, with_wiki=args.with_wiki, force=args.force
-    )
+    results = lay_out_framework(src, project_dir, force=args.force)
     written = sum(1 for _, s in results if s == "written")
     skipped = sum(1 for _, s in results if s == "skipped")
     print(f"Lay-out: {written} files written, {skipped} skipped.")

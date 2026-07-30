@@ -279,130 +279,6 @@ def check_layer3_ingestion(repo_root, b_item_path):
                 f"Layer 3 FAIL: B-item {item_id} not found in backlog.md (dual-update violation)"
             )
 
-    errors.extend(check_layer3_wiki(repo_root, b_item_path))
-
-    return errors
-
-
-def _is_ancestor(repo_root, sha):
-    """True if `sha` is an ancestor of (or equal to) HEAD. None if undecidable."""
-    if not sha or sha == "unknown":
-        return None
-    try:
-        result = subprocess.run(
-            ["git", "merge-base", "--is-ancestor", sha, "HEAD"],
-            capture_output=True,
-            text=True,
-            cwd=repo_root,
-            timeout=30,
-        )
-        return result.returncode == 0
-    except Exception:
-        return None
-
-
-def check_layer3_wiki(repo_root, b_item_path):
-    """Opt-in AI-wiki gate. No-op unless docs/megaplan/wiki/ exists.
-
-    Per ADR-001, structural validation (manifest well-formed, front-matter
-    parses, refs resolve) is **blocking** because manifest corruption is a
-    real bug. The ingestion record (missing or stale entry) is **advisory**
-    because the wiki is derived and disposable — surfacing the reminder
-    without gating the workflow.
-    """
-    errors = []
-    wiki_dir = os.path.join(repo_root, "docs", "megaplan", "wiki")
-    if not os.path.isdir(wiki_dir):
-        return errors  # opt-in: project has not adopted the wiki
-
-    if not os.path.exists(b_item_path):
-        return errors
-    with open(b_item_path, "r", encoding="utf-8") as f:
-        content = f.read()
-    item_id = extract_id(content, b_item_path)
-    metadata = parse_metadata_table(content)
-    wiki_impact = metadata.get("wiki-impact", "").strip().lower()
-
-    # Structural validation (import lazily; sibling module). Blocking.
-    try:
-        import validate_wiki as _vw
-
-        v_errors, v_warnings = _vw.validate_wiki(repo_root)
-        for e in v_errors:
-            errors.append(f"Layer 3 FAIL (wiki): {e}")
-        for w in v_warnings:
-            print(f"  ! Layer 3 warning (wiki): {w}", file=sys.stderr)
-    except Exception as e:
-        errors.append(f"Layer 3 FAIL (wiki): could not run wiki validation: {e}")
-
-    # Ingestion-record requirement, unless the item declares no wiki impact.
-    if wiki_impact == "none":
-        return errors
-
-    import json
-
-    manifest_path = os.path.join(wiki_dir, "_meta", "manifest.json")
-    entry = None
-    if os.path.exists(manifest_path):
-        try:
-            with open(manifest_path, "r", encoding="utf-8") as f:
-                entry = json.load(f).get("items", {}).get(item_id)
-        except (json.JSONDecodeError, OSError):
-            entry = None
-
-    if entry is None:
-        # Advisory, not blocking (ADR-001).
-        suggested_hint = ""
-        # If validate_wiki already loaded a manifest in v_warnings, leave
-        # the hint minimal; the deterministic suggestion is in the manifest
-        # itself if the agent re-runs ingest.
-        print(
-            f"  ! Layer 3 advisory (wiki): {item_id} has no ingestion record. "
-            f"Confirm Wiki-Impact: none in Metadata, or run "
-            f"python scripts/ingest_wiki.py {b_item_path} and patch the "
-            f"implicated pages.",
-            file=sys.stderr,
-        )
-        if suggested_hint:
-            print(f"    {suggested_hint}", file=sys.stderr)
-        return errors
-
-    ancestor = _is_ancestor(repo_root, entry.get("updated_at_commit"))
-    if ancestor is False:
-        # Advisory, not blocking (ADR-001).
-        print(
-            f"  ! Layer 3 advisory (wiki): ingestion for {item_id} is stale "
-            f"(recorded commit {entry.get('updated_at_commit')} is not in "
-            f"HEAD's history). Re-run: "
-            f"python scripts/ingest_wiki.py {b_item_path}",
-            file=sys.stderr,
-        )
-    elif ancestor is None:
-        # Unknown commit SHA (was never an ancestor) — also advisory.
-        print(
-            f"  ! Layer 3 advisory (wiki): ingestion for {item_id} references "
-            f"unknown commit {entry.get('updated_at_commit')}. Re-run: "
-            f"python scripts/ingest_wiki.py {b_item_path}",
-            file=sys.stderr,
-        )
-
-    # Did-you-forget reminder: even if the manifest entry exists and is
-    # fresh, an empty `pages[]` with non-empty `suggested_pages` means the
-    # agent acknowledged the deterministic suggestion but never wrote the
-    # authored decision. This is the most common lapse.
-    if isinstance(entry, dict):
-        suggested = entry.get("suggested_pages") or []
-        pages = entry.get("pages") or []
-        if suggested and not pages:
-            paths = [p for p, _ in suggested]
-            print(
-                f"  ! Layer 3 advisory (wiki): {item_id} has "
-                f"{len(suggested)} suggested wiki page(s) but pages[] is "
-                f"empty. Confirm Wiki-Impact: none in Metadata, or list the "
-                f"pages you patched. suggested_pages: {paths}",
-                file=sys.stderr,
-            )
-
     return errors
 
 
@@ -479,6 +355,30 @@ def parse_failing_node_ids(cmd, stdout, stderr):
         failing = ["__SUITE__"]
 
     return failing
+
+
+def parse_raw_metadata_value(content, field):
+    """Return a `## Metadata` row's value with markdown emphasis left intact.
+
+    `parse_metadata_table` strips `*`, `_` and backticks to normalise emphasis.
+    For path-valued fields that corrupts the value —
+    `scripts/validate_backlog.py` becomes `scripts/validatebacklog.py` — so
+    `Target` must be read raw. Returns "" when the row is absent.
+    """
+    section = parse_markdown_section(content, "Metadata")
+    if not section:
+        return ""
+    for line in section.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [c.strip() for c in stripped.split("|")[1:-1]]
+        if len(cells) < 2:
+            continue
+        name = re.sub(r"[*_`]", "", cells[0]).strip().lower()
+        if name == field.lower():
+            return cells[1]
+    return ""
 
 
 def parse_target_paths(target_val):
@@ -597,8 +497,11 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
         errors.extend(verifier_errors)
 
     elif current_step == "document-post":
-        # D-B4 Claim gates: Target paths existence
-        target_val = meta.get("target", "")
+        # D-B4 Claim gates: Target paths existence. Read the row raw — the
+        # emphasis-stripped metadata mangles paths containing `_` (bug D-B4.B1).
+        target_val = parse_raw_metadata_value(item_content, "target") or meta.get(
+            "target", ""
+        )
         for tpath in parse_target_paths(target_val):
             resolved = os.path.realpath(os.path.join(repo_root, tpath))
             if not os.path.exists(resolved):
@@ -629,18 +532,6 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
 
         ingestion_errors = check_layer3_ingestion(repo_root, b_item_path)
         errors.extend(ingestion_errors)
-        try:
-            import validate_backlog as _vb
-
-            item_id_adv = None
-            if os.path.exists(b_item_path):
-                with open(b_item_path, "r", encoding="utf-8") as f:
-                    item_id_adv = extract_id(f.read(), b_item_path)
-            for adv in _vb.freshness_advisory(repo_root):
-                if item_id_adv is None or adv.startswith(f"{item_id_adv}:"):
-                    print(f"  ! {adv}", file=sys.stderr)
-        except Exception:
-            pass
         verifier_errors = check_layer2_verifier(repo_root)
         errors.extend(verifier_errors)
 
@@ -794,13 +685,10 @@ REQUIRED_SELFTEST_FILES = [
     "scripts/megaplan/verify_workflow.py",
     "scripts/megaplan/validate_backlog.py",
     "scripts/megaplan/compile_spec.py",
-    "scripts/megaplan/ingest_wiki.py",
-    "scripts/megaplan/validate_wiki.py",
     "scripts/megaplan/setup_hooks.py",
     "scripts/megaplan/megaplan.py",
     "scripts/megaplan/bootstrap.py",
     "scripts/megaplan/_mdparse.py",
-    "scripts/megaplan/_wiki_map.py",
     "docs/megaplan/megaplan.md",
     "docs/megaplan/backlog.md",
     "docs/megaplan/glossary.md",
@@ -928,11 +816,8 @@ def cmd_selftest_imports(project_dir):
     )
     for mod in (
         "_mdparse",
-        "_wiki_map",
         "validate_backlog",
         "verify_workflow",
-        "ingest_wiki",
-        "validate_wiki",
     ):
         try:
             __import__(mod)

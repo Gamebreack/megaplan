@@ -10,7 +10,7 @@ Errors block; warnings are advisory (heuristic dangling-reference checks that ma
 false-positive). Importable via `validate_wiki(repo_root) -> (errors, warnings)`.
 
 Usage:
-    python scripts/validate_wiki.py [project_root]
+    python contrib/wiki/validate_wiki.py [project_root]
 """
 import json
 import os
@@ -18,6 +18,16 @@ import re
 import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+# The core megaplan scripts stay in <repo>/scripts/; the add-on reads from
+# them but is never imported by them.
+sys.path.append(
+    os.path.join(
+        os.path.dirname(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        ),
+        "scripts",
+    )
+)
 from _mdparse import parse_front_matter
 
 WIKI_REL = os.path.join("docs", "megaplan", "wiki")

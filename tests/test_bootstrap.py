@@ -53,25 +53,13 @@ def framework_src(tmp_path):
     (templates / "backlog-item.md").write_text("# B-item template\n")
     (templates / "adr.md").write_text("# ADR template\n")
 
-    # templates/wiki/
-    wiki_templates = templates / "wiki"
-    wiki_templates.mkdir()
-    (wiki_templates / "INDEX.md").write_text("# Wiki INDEX\n")
-    (wiki_templates / "architecture.md").write_text("# Wiki architecture\n")
-    (wiki_templates / "contract.md").write_text("# Wiki contract\n")
-    (wiki_templates / "decision.md").write_text("# Wiki decision\n")
-    (wiki_templates / "notes.md").write_text("# Wiki notes\n")
-
     # scripts/ — minimal real-shaped content (these are stubs).
     scripts = src / "scripts"
     scripts.mkdir()
     (scripts / "_mdparse.py").write_text("# mdparse\n")
-    (scripts / "_wiki_map.py").write_text("# wiki_map\n")
     (scripts / "compile_spec.py").write_text("# compile_spec\n")
     (scripts / "validate_backlog.py").write_text("# validate_backlog\n")
     (scripts / "verify_workflow.py").write_text("# verify_workflow\n")
-    (scripts / "ingest_wiki.py").write_text("# ingest_wiki\n")
-    (scripts / "validate_wiki.py").write_text("# validate_wiki\n")
     (scripts / "setup_hooks.py").write_text("# setup_hooks\n")
 
     return src
@@ -157,7 +145,7 @@ def test_resolve_latest_version_api_fallback(capsys):
 def test_lay_out_basic(framework_src, project_dir):
     """Lay out the framework into a project; expected files present."""
     written = bootstrap.lay_out_framework(
-        str(framework_src), str(project_dir), with_wiki=False, force=False
+        str(framework_src), str(project_dir), force=False
     )
     expected = [
         "AGENTS.md",
@@ -181,38 +169,25 @@ def test_lay_out_basic(framework_src, project_dir):
 
 def test_lay_out_idempotent(framework_src, project_dir):
     """Lay out twice without --force: second run skips existing files."""
-    bootstrap.lay_out_framework(str(framework_src), str(project_dir), with_wiki=False, force=False)
+    bootstrap.lay_out_framework(str(framework_src), str(project_dir), force=False)
     # Modify a file the user already customized.
     agents = project_dir / "AGENTS.md"
     agents.write_text("# User customized\n")
     # Lay out again.
-    bootstrap.lay_out_framework(str(framework_src), str(project_dir), with_wiki=False, force=False)
+    bootstrap.lay_out_framework(str(framework_src), str(project_dir), force=False)
     # User's version is preserved.
     assert agents.read_text() == "# User customized\n"
 
 
 def test_lay_out_force(framework_src, project_dir):
     """Lay out twice with --force: second run overwrites."""
-    bootstrap.lay_out_framework(str(framework_src), str(project_dir), with_wiki=False, force=False)
+    bootstrap.lay_out_framework(str(framework_src), str(project_dir), force=False)
     agents = project_dir / "AGENTS.md"
     agents.write_text("# User customized\n")
-    bootstrap.lay_out_framework(str(framework_src), str(project_dir), with_wiki=False, force=True)
+    bootstrap.lay_out_framework(str(framework_src), str(project_dir), force=True)
     # Restored to framework version.
     assert "Framework content" in agents.read_text()
 
-
-def test_lay_out_with_wiki(framework_src, project_dir):
-    """--with-wiki lays out wiki templates."""
-    bootstrap.lay_out_framework(str(framework_src), str(project_dir), with_wiki=True, force=False)
-    expected_wiki = [
-        "docs/megaplan/wiki/INDEX.md",
-        "docs/megaplan/wiki/architecture.md",
-        "docs/megaplan/wiki/contract.md",
-        "docs/megaplan/wiki/decision.md",
-        "docs/megaplan/wiki/notes.md",
-    ]
-    for rel in expected_wiki:
-        assert (project_dir / rel).exists(), f"missing wiki file: {rel}"
 
 
 # --------------------------------------------------------------------------- #
@@ -226,7 +201,7 @@ def test_install_pre_commit_hook(framework_repo, project_dir):
     Uses the real framework repo so the laid-out setup_hooks.py is real
     and the subprocess call works.
     """
-    bootstrap.lay_out_framework(str(framework_repo), str(project_dir), with_wiki=False, force=False)
+    bootstrap.lay_out_framework(str(framework_repo), str(project_dir), force=False)
     hook_path = bootstrap.install_pre_commit_hook(str(project_dir), force=False)
     assert hook_path.exists()
     assert os.access(hook_path, os.X_OK)
@@ -234,7 +209,7 @@ def test_install_pre_commit_hook(framework_repo, project_dir):
 
 def test_install_pre_commit_hook_existing(framework_repo, project_dir):
     """Existing hook + no --force: skipped (file unchanged)."""
-    bootstrap.lay_out_framework(str(framework_repo), str(project_dir), with_wiki=False, force=False)
+    bootstrap.lay_out_framework(str(framework_repo), str(project_dir), force=False)
     bootstrap.install_pre_commit_hook(str(project_dir), force=False)
     hook = project_dir / ".git" / "hooks" / "pre-commit"
     # Manually modify to confirm skip preserves content.
@@ -256,7 +231,7 @@ def test_self_test_runs(framework_repo, project_dir):
 
     Uses the real framework repo so the laid-out scripts are real.
     """
-    bootstrap.lay_out_framework(str(framework_repo), str(project_dir), with_wiki=False, force=False)
+    bootstrap.lay_out_framework(str(framework_repo), str(project_dir), force=False)
     bootstrap.install_pre_commit_hook(str(project_dir), force=False)
     assert bootstrap.self_test(str(project_dir)) is True
 
@@ -474,7 +449,7 @@ def test_missing_source_warns(framework_src, project_dir, capsys):
     import os
     os.remove(framework_src / "AGENTS.md")
     results = bootstrap.lay_out_framework(
-        str(framework_src), str(project_dir), with_wiki=False, force=False
+        str(framework_src), str(project_dir), force=False
     )
     # AGENTS.md should be in the results with status 'missing'
     statuses = {os.path.basename(p): s for p, s in results}
@@ -574,7 +549,7 @@ def framework_copy(tmp_path):
 def test_lay_out_rewrites_agents_md_paths(framework_repo, project_dir):
     """After lay-out, the user-project AGENTS.md uses scripts/megaplan/... not scripts/..."""
     bootstrap.lay_out_framework(
-        str(framework_repo), str(project_dir), with_wiki=False, force=False
+        str(framework_repo), str(project_dir), force=False
     )
     agents = (project_dir / "AGENTS.md").read_text()
     # The framework's own AGENTS.md uses scripts/verify_workflow.py; the user-project copy should NOT.
@@ -587,7 +562,7 @@ def test_lay_out_rewrites_agents_md_paths(framework_repo, project_dir):
 def test_lay_out_rewrites_methodology_paths(framework_repo, project_dir):
     """After lay-out, the user-project methodology.md uses docs/megaplan/.. not docs/.."""
     bootstrap.lay_out_framework(
-        str(framework_repo), str(project_dir), with_wiki=False, force=False
+        str(framework_repo), str(project_dir), force=False
     )
     methodology = (project_dir / "docs/megaplan/methodology.md").read_text()
     # The framework's methodology.md has a "Quick start" section with the one-liner
@@ -603,7 +578,7 @@ def test_lay_out_rewrites_methodology_paths(framework_repo, project_dir):
 def test_lay_out_rewrites_skill_md_paths(framework_repo, project_dir):
     """After lay-out, the user-project SKILL.md has docs/megaplan/methodology.md not references/methodology.md."""
     bootstrap.lay_out_framework(
-        str(framework_repo), str(project_dir), with_wiki=False, force=False
+        str(framework_repo), str(project_dir), force=False
     )
     skill = (project_dir / "SKILL.md").read_text() if (project_dir / "SKILL.md").exists() else ""
     if not skill:
@@ -615,7 +590,7 @@ def test_lay_out_rewrites_skill_md_paths(framework_repo, project_dir):
 def test_lay_out_rewrites_backlog_template(framework_repo, project_dir):
     """After lay-out, the user-project backlog.md does not reference templates/backlog-item.md (the old framework-repo path)."""
     bootstrap.lay_out_framework(
-        str(framework_repo), str(project_dir), with_wiki=False, force=False
+        str(framework_repo), str(project_dir), force=False
     )
     backlog = (project_dir / "docs/megaplan/backlog.md").read_text()
     # The template says "New items are created from `templates/backlog-item.md` before any code is written."
@@ -637,7 +612,7 @@ def test_lay_out_no_transformation_for_framework_repo(framework_copy):
     # the framework_root parameter.
     bootstrap.lay_out_framework(
         str(framework_copy), str(framework_copy),
-        with_wiki=False, force=False,
+        force=False,
         framework_root=str(framework_copy),
     )
     # The framework's own AGENTS.md is correct for the framework repo layout.
@@ -655,11 +630,11 @@ def test_lay_out_no_transformation_for_framework_repo(framework_copy):
 def test_lay_out_idempotent_with_transformation(framework_repo, project_dir):
     """Lay out twice; the second pass is idempotent (rewritten text is the same)."""
     bootstrap.lay_out_framework(
-        str(framework_repo), str(project_dir), with_wiki=False, force=False
+        str(framework_repo), str(project_dir), force=False
     )
     first_agents = (project_dir / "AGENTS.md").read_text()
     bootstrap.lay_out_framework(
-        str(framework_repo), str(project_dir), with_wiki=False, force=False
+        str(framework_repo), str(project_dir), force=False
     )
     second_agents = (project_dir / "AGENTS.md").read_text()
     assert first_agents == second_agents
@@ -819,3 +794,25 @@ def test_bootstrap_gitignore_spec_comment_and_negation_edge_cases(framework_src,
     lines = [line.strip() for line in gitignore.read_text().splitlines()]
     assert "SPEC.md" in lines
 
+
+
+# --------------------------------------------------------------------------- #
+# D-B7: --with-wiki points at contrib/ instead of laying out wiki templates
+# --------------------------------------------------------------------------- #
+
+
+def test_with_wiki_flag_errors_with_contrib_pointer(framework_src, project_dir, capsys):
+    """`--with-wiki` exits non-zero with a message pointing at contrib/."""
+    with patch.object(sys, "argv", [
+        "bootstrap.py",
+        "--from-local", str(framework_src),
+        "--project-dir", str(project_dir),
+        "--with-wiki",
+    ]):
+        rc = bootstrap.main()
+    assert rc != 0, "--with-wiki must exit non-zero"
+    err = capsys.readouterr().err
+    assert "contrib" in err, f"--with-wiki message must point at contrib/: {err!r}"
+    assert not (project_dir / "docs" / "megaplan" / "wiki").exists(), (
+        "--with-wiki must not lay out wiki templates"
+    )

@@ -7,7 +7,7 @@ validate_backlog.py. They now live here so there is a single source of truth.
 
 Behavior is preserved verbatim for the existing callers. The only additions are
 opt-in (`warn=True`) stderr warnings on a missed section lookup and a
-`parse_front_matter` helper used by the AI wiki tooling.
+`parse_front_matter` helper for YAML-ish front matter.
 """
 import os
 import re
@@ -53,7 +53,7 @@ def parse_markdown_section(content, section_name, warn=False):
     """Extract the body of a markdown section identified by heading name.
 
     Returns "" when the section is absent. Set `warn=True` to emit a stderr
-    warning on a miss (used by the wiki scanners, which touch many file shapes);
+    warning on a miss (useful for scanners that touch many file shapes);
     existing callers keep `warn=False` so their output is unchanged.
     """
     lines = content.split("\n")
@@ -170,7 +170,7 @@ def extract_id(content, filepath):
 def parse_front_matter(content):
     """Parse a leading YAML-ish front-matter block (`---` … `---`).
 
-    Supports the small subset the wiki pages use: `key: value` and
+    Supports a small subset: `key: value` and
     `key: [a, b, c]` inline lists. stdlib only — no external YAML dependency,
     matching the repo's zero-dependency posture. Returns ({}, content) when no
     front-matter block is present, otherwise (metadata_dict, remaining_body).

@@ -4,62 +4,7 @@ import re
 import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-from _mdparse import find_repo_root, parse_front_matter, parse_markdown_section
-
-WIKI_CONTEXT_MAX_PAGES = 3
-WIKI_CONTEXT_MAX_LINES = 150
-
-
-def build_wiki_context(repo_root, item_content):
-    """Return an optional '## 6. Prior Context (AI Wiki)' section, or "".
-
-    Deterministic feed-forward: pulls architecture/notes pages whose `module`
-    slug is mentioned in this B-item, bounded so Layer 1's context-limiting
-    purpose survives. Returns "" when no wiki exists or nothing matches.
-    """
-    wiki_dir = os.path.join(repo_root, "docs", "megaplan", "wiki")
-    if not os.path.isdir(wiki_dir):
-        return ""
-
-    haystack = item_content.lower()
-    candidates = []
-    for sub in ("architecture", "notes"):  # most useful as prior context
-        d = os.path.join(wiki_dir, sub)
-        if not os.path.isdir(d):
-            continue
-        for name in sorted(os.listdir(d)):
-            if not name.endswith(".md"):
-                continue
-            page_path = os.path.join(d, name)
-            with open(page_path, "r", encoding="utf-8") as f:
-                page = f.read()
-            meta, body = parse_front_matter(page)
-            module = (meta.get("module") or "").strip().lower()
-            if module and re.search(r"\b" + re.escape(module) + r"\b", haystack):
-                rel = os.path.relpath(page_path, wiki_dir)
-                candidates.append((rel, body.strip()))
-
-    if not candidates:
-        return ""
-
-    blocks = []
-    line_budget = WIKI_CONTEXT_MAX_LINES
-    for rel, body in candidates[:WIKI_CONTEXT_MAX_PAGES]:
-        body_lines = body.split("\n")
-        if len(body_lines) > line_budget:
-            body_lines = body_lines[:line_budget] + ["", "*(truncated)*"]
-        line_budget -= len(body_lines)
-        blocks.append(f"### From `wiki/{rel}`\n" + "\n".join(body_lines))
-        if line_budget <= 0:
-            break
-
-    return (
-        "\n## 6. Prior Context (AI Wiki)\n"
-        "> Injected from the AI wiki as background — derived and possibly stale. "
-        "The code and source docs win on any conflict.\n\n"
-        + "\n\n".join(blocks)
-        + "\n"
-    )
+from _mdparse import find_repo_root, parse_markdown_section
 
 
 def compile_spec(b_item_path, spec_output_path="SPEC.md"):
@@ -135,8 +80,6 @@ def compile_spec(b_item_path, spec_output_path="SPEC.md"):
 * Do not delete or rename existing configuration files unless explicitly directed above.
 * Always run the verification tests before declaring the task complete.
 """
-
-    spec_content += build_wiki_context(repo_root, content)
 
     with open(target_path, "w", encoding="utf-8") as f:
         f.write(spec_content)

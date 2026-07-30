@@ -50,3 +50,17 @@ def test_extract_id():
     content = "# 0-B1: Title of Item\n"
     item_id = _mdparse.extract_id(content, "docs/megaplan/backlog-items/0-B1.md")
     assert item_id == "0-B1"
+
+
+def test_parse_front_matter():
+    text = "---\nmodule: auth\n---\n# Title\nBody content"
+    meta, body = _mdparse.parse_front_matter(text)
+    assert meta == {"module": "auth"}
+    assert body.strip() == "# Title\nBody content"
+
+
+def test_parse_front_matter_no_yaml():
+    text = "# Title\nNo yaml frontmatter"
+    meta, body = _mdparse.parse_front_matter(text)
+    assert meta == {}
+    assert body.strip() == text

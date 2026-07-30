@@ -2,6 +2,9 @@
 
 ## Status
 
+Superseded — 2026-07-30 (D-B7): the wiki was extracted to `contrib/wiki/`, so
+there are no wiki advisories left to be non-blocking about.
+
 Accepted — 2026-07-21
 
 ## Context

@@ -24,7 +24,7 @@ Run this in your project directory (any git repo):
 curl -sSL https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/bootstrap.py | python3 -
 ```
 
-That lays out `AGENTS.md` at the root, `docs/megaplan/` with the four core templates (plus the wiki templates if you opt in), the framework scripts under `scripts/megaplan/`, and the pre-commit hook. The bootstrap resolves the **latest version** automatically from the GitHub Releases API; pin a specific version with `--ref v2.0.0` if you need to.
+That lays out `AGENTS.md` at the root, `docs/megaplan/` with the four core templates, the framework scripts under `scripts/megaplan/`, and the pre-commit hook. The bootstrap resolves the **latest version** automatically from the GitHub Releases API; pin a specific version with `--ref v2.0.0` if you need to.
 
 Verify the install any time with the unified CLI runner:
 
@@ -51,7 +51,6 @@ python scripts/megaplan/verify_workflow.py --selftest
 
 | Flag | What it does |
 |------|--------------|
-| `--with-wiki` | Also lay out the opt-in AI wiki templates (`docs/megaplan/wiki/`) |
 | `--force` | Overwrite existing files (default: skip, with a warning) |
 | `--ref v2.0.0` | Pin a specific version (tag or branch name) |
 | `--project-dir PATH` | Install into a different directory (default: current) |
@@ -109,19 +108,17 @@ You can also install Megaplan via AI coding tool marketplaces:
 | `templates/glossary.md` | Starter for your domain glossary |
 | `templates/backlog-item.md` | Starter for each B-item detail file |
 | `templates/adr.md` | Starter for Architecture Decision Records (ADRs) |
-| `templates/wiki/` | AI wiki templates (opt-in) |
 | `scripts/bootstrap.py` | The dumb-install bootstrap (one-line install, Linux/macOS) |
 | `scripts/bootstrap.ps1` | The dumb-install bootstrap (one-line install, Windows PowerShell 5+) |
 | `scripts/megaplan.py` | Unified CLI runner (`init`, `check`, `status`, `selftest`) |
 | `scripts/compile_spec.py` | Compile a B-item into `SPEC.md` |
 | `scripts/validate_backlog.py` | Verify backlog integrity and cycle sync |
 | `scripts/verify_workflow.py` | Workflow gate enforcement + `--selftest` |
-| `scripts/ingest_wiki.py` | Layer 3 wiki ingestion |
-| `scripts/validate_wiki.py` | Layer 3 wiki structural validation |
-| `scripts/_mdparse.py`, `scripts/_wiki_map.py` | Shared helpers |
+| `scripts/_mdparse.py` | Shared markdown helpers |
 | `scripts/setup_hooks.py` | Pre-commit hook installer |
 | `docs/methodology.md` | Full methodology reference |
-| `examples/simple-todo-api/` | Complete runnable example: Python Todo API with pytest suite and opt-in AI Wiki |
+| `examples/simple-todo-api/` | Complete runnable example: Python Todo API with a pytest suite |
+| `contrib/wiki/` | Optional AI-wiki add-on (extracted from core; not installed) |
 
 ---
 

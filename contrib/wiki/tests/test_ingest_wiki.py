@@ -1,4 +1,4 @@
-"""Tests for `scripts/_wiki_map.py` and the wiki ingestion manifest.
+"""Tests for `contrib/wiki/_wiki_map.py` and the wiki ingestion manifest.
 
 These tests cover B-item 0-B1: the deterministic `suggest_pages` helper
 that writes `suggested_pages` into `_meta/manifest.json`.
@@ -11,8 +11,11 @@ import sys
 import pytest
 
 # Add scripts directory to path so we can import the framework modules
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 sys.path.append(
-    os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
+    os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "..", "scripts")
+    )
 )
 
 import _wiki_map  # noqa: E402
