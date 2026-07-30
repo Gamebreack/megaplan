@@ -101,5 +101,20 @@
     ],
     "sha": "86a581ad95b612e75de55c76e9085a3881ada122",
     "recorded_at_commit": "86a581ad95b612e75de55c76e9085a3881ada122"
+  },
+  "D-B12": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_install_docs.py::test_backlog_drift_note_does_not_send_the_reader_to_done",
+      "tests/test_install_docs.py::test_backlog_status_vocabulary_lists_review",
+      "tests/test_install_docs.py::test_cli_init_with_wiki_directs_the_user_to_contrib",
+      "tests/test_install_docs.py::test_d_b12_notes_carry_the_core_loc_arithmetic",
+      "tests/test_smoke_end_to_end.py::test_cli_init_with_wiki_directs_the_user_to_contrib",
+      "tests/test_validate_backlog.py::test_d_b5_at_review_declares_an_empty_validated_by"
+    ],
+    "sha": "21e660ee10a23af9dd9556360702e4bf0fa7991d",
+    "recorded_at_commit": "21e660ee10a23af9dd9556360702e4bf0fa7991d"
   }
 }

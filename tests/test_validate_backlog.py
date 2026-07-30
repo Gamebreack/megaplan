@@ -324,6 +324,30 @@ def test_example_project_backlog_valid():
             assert e.code == 0, f"Expected exit code 0, got {e.code}"
 
 
+def test_d_b5_at_review_declares_an_empty_validated_by():
+    """D-B12, operator decision 2: at `review` the field must be empty.
+
+    `D-B5.md` carried no `Validated-by` row at all, so the field the item itself
+    introduced was absent from the item that introduced it. It is now declared
+    and empty, and the tree still validates.
+    """
+    sys.path.append(
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
+    )
+    from _mdparse import parse_detail_metadata
+
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    detail = os.path.join(repo_root, "docs", "megaplan", "backlog-items", "D-B5.md")
+    meta = parse_detail_metadata(detail)
+    assert meta.get("status") == "review", meta.get("status")
+    assert "validated-by" in meta, "D-B5.md declares no Validated-by row"
+    assert meta["validated-by"] in ("—", "-"), (
+        f"D-B5 is at review, so Validated-by must be empty: {meta['validated-by']!r}"
+    )
+    errors = [e for e in validate_backlog.validate_tree(repo_root) if "D-B5" in e]
+    assert errors == [], errors
+
+
 # --------------------------------------------------------------------------- #
 # D-B5: review status and Validated-by gate
 # --------------------------------------------------------------------------- #

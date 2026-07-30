@@ -436,6 +436,90 @@ def test_spec_md_is_ignored_not_tracked_and_the_choice_is_documented():
 # --------------------------------------------------------------------------- #
 
 
+def _run_cli(*args, cwd=None):
+    import subprocess
+
+    return subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "megaplan.py"), *args],
+        cwd=str(cwd or REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def test_cli_init_with_wiki_directs_the_user_to_contrib(tmp_path):
+    """D-B7's sixth bullet, on the front door this time.
+
+    `bootstrap.py --with-wiki` explains where the add-on went; the unified CLI
+    used to die at argparse with `unrecognized arguments: --with-wiki` and no
+    direction at all.
+    """
+    result = _run_cli("init", "--with-wiki", "--project-dir", str(tmp_path))
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, f"init --with-wiki must fail, got rc=0: {output}"
+    assert "contrib/" in output, (
+        f"init --with-wiki must direct the user to contrib/: {output!r}"
+    )
+    assert "Traceback" not in output, output
+
+
+BACKLOG = REPO_ROOT / "docs" / "megaplan" / "backlog.md"
+D_B12 = REPO_ROOT / "docs" / "megaplan" / "backlog-items" / "D-B12.md"
+
+
+def _status_vocabulary(text):
+    """The `Status vocabulary` section of a backlog index."""
+    start = text.index("## Status vocabulary")
+    end = text.index("\n## ", start + 1)
+    return text[start:end]
+
+
+def test_backlog_status_vocabulary_lists_review():
+    """D-B5 added `review`; the framework's own index never learned about it."""
+    section = _status_vocabulary(BACKLOG.read_text())
+    assert "`review`" in section, (
+        f"docs/megaplan/backlog.md must list `review`: {section}"
+    )
+
+
+def test_backlog_drift_note_does_not_send_the_reader_to_done():
+    """`done` is the operator's word — a drift note may not tell an agent to write it."""
+    section = _status_vocabulary(BACKLOG.read_text())
+    assert "mark it `done`" not in section, (
+        "docs/megaplan/backlog.md still instructs marking drifted work `done`: "
+        f"{section}"
+    )
+
+
+def test_d_b12_notes_carry_the_core_loc_arithmetic():
+    """The LOC figure is only useful if the operator can check the addition."""
+    notes = D_B12.read_text()
+    notes = notes[notes.index("## Notes"):]
+    marker = "<!-- core-loc -->"
+    assert marker in notes, (
+        f"D-B12's Notes must carry a {marker}-marked per-file LOC table"
+    )
+    table = notes[notes.index(marker):]
+    table = table[: table.index("<!-- /core-loc -->")]
+    per_file, total = {}, None
+    for line in table.splitlines():
+        m = re.match(r"^\|\s*`?(scripts/[\w./-]+\.py)`?\s*\|\s*([0-9,]+)\s*\|", line)
+        if m:
+            per_file[m.group(1)] = int(m.group(2).replace(",", ""))
+        m = re.match(r"^\|\s*\*\*total\*\*\s*\|\s*\*\*([0-9,]+)\*\*\s*\|", line, re.I)
+        if m:
+            total = int(m.group(1).replace(",", ""))
+    assert per_file, f"no per-file rows found in the core-loc table: {table}"
+    assert total is not None, f"no **total** row found in the core-loc table: {table}"
+    assert sum(per_file.values()) == total, (
+        f"core-loc arithmetic does not add up: {sum(per_file.values())} != {total}"
+    )
+    for rel, claimed in per_file.items():
+        actual = len((REPO_ROOT / rel).read_text().splitlines())
+        assert actual == claimed, f"{rel}: table says {claimed}, file has {actual}"
+
+
 def test_readme_documents_git_as_a_prerequisite():
     """The installer shells out to `git clone`, so `git` must be a stated prereq."""
     content = README.read_text()
