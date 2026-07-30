@@ -64,3 +64,30 @@ def test_parse_front_matter_no_yaml():
     meta, body = _mdparse.parse_front_matter(text)
     assert meta == {}
     assert body.strip() == text
+
+
+# --------------------------------------------------------------------------- #
+# D-B6.B1: the safe read is the default; the stripping variant is named
+# --------------------------------------------------------------------------- #
+
+_PATH_TABLE = (
+    "## Metadata\n| Field | Value |\n|---|---|\n"
+    "| Target | `scripts/validate_backlog.py` |\n| Status | **review** |\n"
+)
+
+
+def test_parse_metadata_table_keeps_underscores():
+    """The default read must not corrupt values where `_` is significant.
+
+    Twice now — D-B4.B1 and D-B6.B1 — a caller reported every snake_case path as
+    missing because the shared parser stripped `_` as markdown emphasis.
+    """
+    meta = _mdparse.parse_metadata_table(_PATH_TABLE)
+    assert meta["target"] == "`scripts/validate_backlog.py`"
+
+
+def test_parse_metadata_table_stripped_is_the_explicitly_named_variant():
+    """Emphasis-stripping is still available, but you have to ask for it."""
+    meta = _mdparse.parse_metadata_table_stripped(_PATH_TABLE)
+    assert meta["status"] == "review"
+    assert meta["target"] == "scripts/validatebacklog.py"

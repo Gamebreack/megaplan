@@ -93,8 +93,19 @@ def parse_markdown_section(content, section_name, warn=False):
     return ""
 
 
-def parse_metadata_table(content):
-    """Parse the `## Metadata` pipe-table into a dict (values kept as-authored)."""
+def parse_metadata_table(content, strip_emphasis=False):
+    """Parse the `## Metadata` pipe-table into a dict.
+
+    Values are returned **as authored** — this is the safe default. Field *names*
+    are always normalised (lowercased, emphasis removed) because they are keys.
+
+    Stripping `*`, `_` and backticks from *values* corrupts anything where `_` is
+    significant: `scripts/validate_backlog.py` becomes
+    `scripts/validatebacklog.py`. That mangling caused D-B4.B1 and then D-B6.B1,
+    so it is no longer what a caller gets by accident. Ask for it by name via
+    `parse_metadata_table_stripped` when emphasis really is noise (statuses,
+    workflow steps) and the value can never be a path, command or filename.
+    """
     lines = content.split("\n")
     in_metadata = False
     in_code_block = False
@@ -117,11 +128,22 @@ def parse_metadata_table(content):
             cells = [c.strip() for c in line.strip().split("|")[1:-1]]
             if len(cells) >= 2:
                 field = re.sub(r"[*_`]", "", cells[0]).strip().lower()
-                value = re.sub(r"[*_`]", "", cells[1]).strip()
+                value = cells[1].strip()
+                if strip_emphasis:
+                    value = re.sub(r"[*_`]", "", value).strip()
                 if field not in ("field",) and not re.match(r"^:?-+:?$", field):
                     metadata[field] = value
 
     return metadata
+
+
+def parse_metadata_table_stripped(content):
+    """`parse_metadata_table` with markdown emphasis removed from the values.
+
+    Never use this for a value where `_` is significant — paths, commands, IDs,
+    filenames. See `parse_metadata_table`.
+    """
+    return parse_metadata_table(content, strip_emphasis=True)
 
 
 def parse_detail_metadata(detail_path):
@@ -129,7 +151,9 @@ def parse_detail_metadata(detail_path):
 
     Distinct from `parse_metadata_table`: this reads from a path, extracts the
     Metadata section first, and lowercases values (validate_backlog.py relies on
-    the lowercasing for status/workflow-step comparisons).
+    the lowercasing for status/workflow-step comparisons). It also strips markdown
+    emphasis, so — like `parse_metadata_table_stripped` — it must never be used to
+    read a path, command, ID or filename.
     """
     if not os.path.exists(detail_path):
         return {}

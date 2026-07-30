@@ -76,6 +76,20 @@ def main():
     selftest_parser.add_argument(
         "project_dir", nargs="?", default=".", help="Project directory to verify"
     )
+    # review
+    review_parser = subparsers.add_parser(
+        "review", help="Generate review packet for a B-item"
+    )
+    review_parser.add_argument(
+        "b_item_path", help="Path to B-item detail file"
+    )
+    review_parser.add_argument(
+        "--project-dir", default=".", help="Project root directory"
+    )
+    review_parser.add_argument(
+        "--format", choices=["text", "md"], default="text",
+        help="Output format (text or md)",
+    )
 
     args = parser.parse_args()
 
@@ -132,6 +146,17 @@ def main():
             argv.extend(["--project-dir", args.project_dir])
         sys.argv = argv
         return verify_workflow.main()
+
+    elif args.command == "review":
+        import review_packet
+
+        packet, gaps = review_packet.build_review_packet(
+            args.b_item_path,
+            args.project_dir,
+            format_md=(args.format == "md"),
+        )
+        print(packet)
+        return 1 if gaps else 0
 
     else:
         parser.print_help()

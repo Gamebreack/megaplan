@@ -137,7 +137,10 @@ def validate_glossary(project_root, allow_empty=False):
                         (item[k] for k in item if "file" in k or "path" in k), None
                     )
                     if file_col:
-                        clean_file = re.sub(r"[*_`]", "", file_col).strip()
+                        # Keep `_`: this is a path, and stripping it as emphasis
+                        # turned glossary_billing.md into glossarybilling.md
+                        # (D-B6.B1, the third instance of that bug).
+                        clean_file = re.sub(r"[*`]", "", file_col).strip()
                         link_match = re.match(r"^\[([^\]]+)\]\(([^\)]+)\)$", clean_file)
                         if link_match:
                             clean_file = link_match.group(2).strip()

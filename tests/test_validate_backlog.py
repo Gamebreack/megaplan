@@ -618,3 +618,24 @@ def test_regression_example_project_at_6d3e879_is_rejected_by_all(tmp_path, caps
         if f"'{item}.md'" in output
     ]
     assert len(orphans) == 5, f"expected 5 orphans, saw {orphans}\n{output}"
+
+
+# --------------------------------------------------------------------------- #
+# D-B6.B1: glossary-map paths containing `_` must resolve
+# --------------------------------------------------------------------------- #
+
+
+def test_glossary_map_path_with_underscore_resolves(tmp_path):
+    """A `glossary-map.md` row naming `glossary_billing.md` must not be mangled."""
+    mp = tmp_path / "docs" / "megaplan"
+    mp.mkdir(parents=True)
+    (mp / "glossary-map.md").write_text(
+        "# Glossary map\n\n| Domain | File |\n|---|---|\n"
+        "| Billing | `docs/megaplan/glossary_billing.md` |\n"
+    )
+    (mp / "glossary_billing.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| Invoice | A bill |\n"
+    )
+
+    errors = validate_backlog.validate_glossary(str(tmp_path))
+    assert not any("not found" in e for e in errors), errors

@@ -104,5 +104,17 @@
     ],
     "sha": "4bacc61394954421a8b351badf8ac377fb0657a1",
     "recorded_at_commit": "4bacc61394954421a8b351badf8ac377fb0657a1"
+  },
+  "D-B6": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_review_packet.py::test_diff_section_uses_git_diff_stat_over_the_recorded_range",
+      "tests/test_review_packet.py::test_file_changed_outside_target_is_a_gap_and_exits_one",
+      "tests/test_review_packet.py::test_snake_case_target_paths_are_not_reported_missing"
+    ],
+    "sha": "86a581ad95b612e75de55c76e9085a3881ada122",
+    "recorded_at_commit": "86a581ad95b612e75de55c76e9085a3881ada122"
   }
 }

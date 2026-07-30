@@ -13,6 +13,7 @@ from _mdparse import (
     find_repo_root,
     parse_markdown_section,
     parse_metadata_table,
+    parse_metadata_table_stripped,
 )
 
 
@@ -387,30 +388,6 @@ def parse_failing_node_ids(cmd, stdout, stderr):
     return failing
 
 
-def parse_raw_metadata_value(content, field):
-    """Return a `## Metadata` row's value with markdown emphasis left intact.
-
-    `parse_metadata_table` strips `*`, `_` and backticks to normalise emphasis.
-    For path-valued fields that corrupts the value —
-    `scripts/validate_backlog.py` becomes `scripts/validatebacklog.py` — so
-    `Target` must be read raw. Returns "" when the row is absent.
-    """
-    section = parse_markdown_section(content, "Metadata")
-    if not section:
-        return ""
-    for line in section.splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("|"):
-            continue
-        cells = [c.strip() for c in stripped.split("|")[1:-1]]
-        if len(cells) < 2:
-            continue
-        name = re.sub(r"[*_`]", "", cells[0]).strip().lower()
-        if name == field.lower():
-            return cells[1]
-    return ""
-
-
 def parse_target_paths(target_val):
     if not target_val or target_val.strip() in ("", "—", "-"):
         return []
@@ -504,13 +481,15 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
     item_content = ""
     item_id = ""
     meta = {}
+    meta_plain = {}
     if os.path.exists(b_item_path):
         with open(b_item_path, "r", encoding="utf-8") as f:
             item_content = f.read()
         item_id = extract_id(item_content, b_item_path)
         meta = parse_metadata_table(item_content)
+        meta_plain = parse_metadata_table_stripped(item_content)
 
-    verification_mode = (meta.get("verification") or "").strip().lower()
+    verification_mode = (meta_plain.get("verification") or "").strip().lower()
 
     if current_step == "document-pre":
         spec_errors = check_layer1_spec(b_item_path, repo_root)
@@ -597,11 +576,10 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
         errors.extend(verifier_errors)
 
     elif current_step == "document-post":
-        # D-B4 Claim gates: Target paths existence. Read the row raw — the
-        # emphasis-stripped metadata mangles paths containing `_` (bug D-B4.B1).
-        target_val = parse_raw_metadata_value(item_content, "target") or meta.get(
-            "target", ""
-        )
+        # D-B4 Claim gates: Target paths. `parse_metadata_table` returns the row
+        # as authored; the emphasis-stripped read mangles `_` (bugs D-B4.B1,
+        # D-B6.B1) and must never be used here.
+        target_val = meta.get("target", "")
         target_errors, target_warnings = evaluate_target_paths(
             repo_root, target_val, item_id
         )
@@ -673,7 +651,7 @@ def cmd_check(args):
     with open(b_item_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    metadata = parse_metadata_table(content)
+    metadata = parse_metadata_table_stripped(content)
     current_step = get_workflow_step(metadata)
 
     if current_step is None:
@@ -744,7 +722,7 @@ def cmd_status(args):
     with open(b_item_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    metadata = parse_metadata_table(content)
+    metadata = parse_metadata_table_stripped(content)
     item_id = extract_id(content, b_item_path)
     current_step = get_workflow_step(metadata)
     status = metadata.get("status", "unknown")
