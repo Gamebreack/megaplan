@@ -583,6 +583,109 @@ def test_multi_target_paths_all_present_passes(tmp_path):
         assert not any("Target path does not exist" in err for err in errors)
 
 
+# --------------------------------------------------------------------------- #
+# D-B4 amendment: `Target` has a story for deletions
+# --------------------------------------------------------------------------- #
+
+
+def _target_item(tmp_path, target, item_id="0-B1"):
+    item = tmp_path / f"{item_id}.md"
+    item.write_text(
+        f"# {item_id}\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        f"| ID | {item_id} |\n| Status | review |\n| Workflow Step | document-post |\n"
+        f"| Target | {target} |\n\n"
+        "## Scope\n- [x] Task\n\n"
+        "## Verification & Acceptance Criteria\n- [x] Done\n"
+    )
+    return item
+
+
+def test_deletion_prefixed_target_passes_when_the_path_is_gone(tmp_path):
+    """`-path` declares a deletion: absence is the deliverable, not a failure."""
+    item = _target_item(tmp_path, "`-scripts/bootstrap.ps1`")
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", str(item), str(tmp_path)
+        )
+    assert not any("Target path" in e for e in errors), errors
+
+
+def test_deletion_prefixed_target_blocks_when_the_path_still_exists(tmp_path):
+    """`-path` blocks when the file the item promised to delete is still there."""
+    (tmp_path / "leftover.py").write_text("# still here\n")
+    item = _target_item(tmp_path, "`-leftover.py`")
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", str(item), str(tmp_path)
+        )
+    assert any(
+        "Target path should have been deleted but still exists: leftover.py" in e
+        for e in errors
+    ), errors
+
+
+def test_deletion_prefixed_target_treats_a_gitignored_leftover_as_absent(tmp_path):
+    """A git-ignored leftover is not in the repo, so the deletion still holds.
+
+    D-B2 deleted `scripts/megaplan/` and ignored it, so a local bootstrap install
+    can sit there without re-opening a closed item.
+    """
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / ".gitignore").write_text("scripts/megaplan/\n")
+    (tmp_path / "scripts" / "megaplan").mkdir(parents=True)
+    (tmp_path / "scripts" / "megaplan" / "x.py").write_text("# local install\n")
+    item = _target_item(tmp_path, "`-scripts/megaplan/`")
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", str(item), str(tmp_path)
+        )
+    assert not any("Target path" in e for e in errors), errors
+
+
+def _repo_with_deletion(tmp_path, subject):
+    """A git repo where `victim.ps1` was deleted by a commit titled `subject`."""
+    run = lambda *a: subprocess.run(  # noqa: E731
+        ["git", *a], cwd=str(tmp_path), check=True, capture_output=True
+    )
+    run("init", "-q")
+    run("config", "user.email", "t@example.com")
+    run("config", "user.name", "t")
+    run("config", "commit.gpgsign", "false")
+    (tmp_path / "victim.ps1").write_text("# doomed\n")
+    run("add", "victim.ps1")
+    run("commit", "-q", "--no-verify", "-m", "feat(0-B7): edit victim.ps1")
+    (tmp_path / "victim.ps1").unlink()
+    run("add", "-A")
+    run("commit", "-q", "--no-verify", "-m", subject)
+
+
+def test_target_deleted_by_a_later_item_warns_instead_of_blocking(tmp_path):
+    """Regression — the D-B7/D-B8 ordering hazard.
+
+    D-B7 legitimately targeted `bootstrap.ps1`; D-B8 then deleted it. A later
+    item must not be able to make an earlier one impossible to close.
+    """
+    _repo_with_deletion(tmp_path, "refactor(0-B8): delete victim.ps1")
+    item = _target_item(tmp_path, "`victim.ps1`", item_id="0-B7")
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", str(item), str(tmp_path)
+        )
+    assert not any("Target path does not exist" in e for e in errors), errors
+
+
+def test_target_deleted_by_this_items_own_commit_still_blocks(tmp_path):
+    """The escape only covers *other* items — declare your own deletions with `-`."""
+    _repo_with_deletion(tmp_path, "refactor(0-B7): delete victim.ps1")
+    item = _target_item(tmp_path, "`victim.ps1`", item_id="0-B7")
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", str(item), str(tmp_path)
+        )
+    assert any("Target path does not exist on disk: victim.ps1" in e for e in errors), (
+        errors
+    )
+
 
 # --------------------------------------------------------------------------- #
 # D-B7: the wiki subsystem is extracted from core

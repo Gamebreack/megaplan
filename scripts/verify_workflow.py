@@ -423,6 +423,75 @@ def parse_target_paths(target_val):
     return paths
 
 
+_ITEM_ID_IN_SUBJECT = re.compile(r"\(([a-zA-Z0-9]+-B[0-9]+(?:\.B[0-9]+)?)\)")
+
+
+def _git_ignored(repo_root, path):
+    result = subprocess.run(
+        ["git", "check-ignore", "-q", "--", path],
+        cwd=repo_root,
+        capture_output=True,
+    )
+    return result.returncode == 0
+
+
+def _deleted_by_another_item(repo_root, path, item_id):
+    """`"<sha> <subject>"` when `path`'s deletion commit names a *different* B-item."""
+    result = subprocess.run(
+        ["git", "log", "-1", "--diff-filter=D", "--format=%h %s", "--", path],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+    )
+    line = result.stdout.strip()
+    if result.returncode != 0 or not line:
+        return ""
+    named = _ITEM_ID_IN_SUBJECT.search(line)
+    if named and named.group(1) != item_id:
+        return line
+    return ""
+
+
+def evaluate_target_paths(repo_root, target_val, item_id=""):
+    """Check a `Target` list against the tree. Returns `(errors, warnings)`.
+
+    A path prefixed `-` declares a deletion: the item's deliverable is that the
+    path is gone, so the gate asserts *absence*. A path that exists but is
+    git-ignored counts as absent — it is not in the repo.
+
+    A plain path that is missing is an error, unless git shows it was deleted by
+    a commit naming a *different* B-item. That case degrades to a warning so a
+    later item cannot retroactively make an earlier one impossible to close
+    (D-B7 targeted `bootstrap.ps1`; D-B8 deleted it).
+    """
+    errors, warnings = [], []
+    for raw in parse_target_paths(target_val):
+        deletion = raw.startswith("-")
+        path = raw[1:].strip().strip("`").strip() if deletion else raw
+        if not path:
+            continue
+        exists = os.path.exists(os.path.realpath(os.path.join(repo_root, path)))
+        if deletion:
+            if exists and not _git_ignored(repo_root, path):
+                errors.append(
+                    "Gate FAIL: Target path should have been deleted but still "
+                    f"exists: {path}"
+                )
+        elif not exists:
+            culprit = _deleted_by_another_item(repo_root, path, item_id)
+            if culprit:
+                warnings.append(
+                    f"advisory: Target path {path} was deleted by a different "
+                    f"B-item's commit ({culprit}); prefix it with '-' if the "
+                    "deletion is now the intended state"
+                )
+            else:
+                errors.append(
+                    f"Gate FAIL: Target path does not exist on disk: {path}"
+                )
+    return errors, warnings
+
+
 def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
     errors = []
 
@@ -533,10 +602,12 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
         target_val = parse_raw_metadata_value(item_content, "target") or meta.get(
             "target", ""
         )
-        for tpath in parse_target_paths(target_val):
-            resolved = os.path.realpath(os.path.join(repo_root, tpath))
-            if not os.path.exists(resolved):
-                errors.append(f"Gate FAIL: Target path does not exist on disk: {tpath}")
+        target_errors, target_warnings = evaluate_target_paths(
+            repo_root, target_val, item_id
+        )
+        errors.extend(target_errors)
+        for warning in target_warnings:
+            print(warning, file=sys.stderr)
 
         # D-B4 Claim gates: Scope and Acceptance Criteria checkboxes
         scope_sec = parse_markdown_section(item_content, "Scope")

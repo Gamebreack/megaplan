@@ -14,6 +14,10 @@
 | Last updated | YYYY-MM-DD |
 | Validated-by | — |
 
+<!-- Target: comma-separated paths this item touches; each must exist when the item
+     closes. Prefix a path with `-` when the deliverable is its deletion — `-old.py`
+     means the path must NOT exist. -->
+
 ## Outcome
 
 [One sentence — who benefits and what they can now do]

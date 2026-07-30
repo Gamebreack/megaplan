@@ -213,6 +213,14 @@ def test_methodology_documents_the_workflow_state_conflict_hazard():
     )
 
 
+def test_target_deletion_prefix_is_documented_for_authors():
+    """A `-`-prefixed `Target` path means "must NOT exist" — say so where authors look."""
+    for doc in (REPO_ROOT / "templates" / "backlog-item.md", METHODOLOGY):
+        assert "must NOT exist" in doc.read_text(), (
+            f"{doc.name} must document the `-` Target prefix for deletions"
+        )
+
+
 def _all_indexes(haystack, needle):
     start = 0
     while True:

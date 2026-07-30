@@ -163,6 +163,11 @@ Run the gate before advancing any step: `python scripts/megaplan.py check <b_ite
 | Layer 2 | blue → doc (post) | Tests + lint pass |
 | Layer 3 | doc (post) → COMPLETE | Dual-update; checkboxes ticked; `Target` paths exist |
 
+`Target` and deletions: prefix a path with `-` when the deliverable is its removal —
+`-scripts/old.py` means the path must NOT exist, and the gate blocks if it is still
+there. A git-ignored path counts as absent. A plain (unprefixed) path that is missing
+because a *different* B-item's commit deleted it warns instead of blocking.
+
 Install the git hooks: `python scripts/setup_hooks.py`
 
 ## K.I.S.S. — anti-bloat rules

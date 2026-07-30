@@ -90,5 +90,19 @@
     ],
     "sha": "814474f8f529ab76f7fab24d7a3113e6d91a6230",
     "recorded_at_commit": "814474f8f529ab76f7fab24d7a3113e6d91a6230"
+  },
+  "D-B4": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_install_docs.py::test_target_deletion_prefix_is_documented_for_authors",
+      "tests/test_verify_workflow.py::test_deletion_prefixed_target_blocks_when_the_path_still_exists",
+      "tests/test_verify_workflow.py::test_deletion_prefixed_target_passes_when_the_path_is_gone",
+      "tests/test_verify_workflow.py::test_deletion_prefixed_target_treats_a_gitignored_leftover_as_absent",
+      "tests/test_verify_workflow.py::test_target_deleted_by_a_later_item_warns_instead_of_blocking"
+    ],
+    "sha": "4bacc61394954421a8b351badf8ac377fb0657a1",
+    "recorded_at_commit": "4bacc61394954421a8b351badf8ac377fb0657a1"
   }
 }
