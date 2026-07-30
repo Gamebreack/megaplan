@@ -11,7 +11,7 @@
 | Verification | TDD |
 | Wiki-Impact | none |
 | Depends on | — |
-| Target | `-scripts/megaplan/`, `-docs/megaplan/methodology.md`, `-docs/megaplan/.integrity-manifest.json`, `scripts/verify_workflow.py`, `.gitignore`, `README.md` |
+| Target | `-scripts/megaplan/`, `-docs/megaplan/methodology.md`, `-docs/megaplan/.integrity-manifest.json`, `scripts/verify_workflow.py`, `scripts/setup_hooks.py`, `.gitignore`, `README.md` |
 | Last updated | 2026-07-30 |
 
 ## Outcome
@@ -65,6 +65,12 @@ never satisfy its own gate. They now carry the `-` prefix from the D-B4 round-2 
 bootstrap install may sit at that path, git-ignored. The gate treats a git-ignored path as
 absent, which matches this item's own acceptance criterion
 (`git ls-files scripts/megaplan/` returns nothing) rather than a bare `os.path.exists`.
+
+### `Target` gains `scripts/setup_hooks.py` (found by `megaplan review D-B2`)
+
+Commit `4bbc8a6` changed the pre-commit hook template to fall back from
+`scripts/megaplan/validate_backlog.py` to `scripts/validate_backlog.py` — a necessary
+consequence of deleting the self-install this item removes, and it was never declared.
 
 ### Three Scope bullets had no Test plan row (cycle rule 4)
 
