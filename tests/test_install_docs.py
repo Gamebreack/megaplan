@@ -161,3 +161,15 @@ def test_agents_md_under_kiss_limit():
     content = AGENTS.read_text()
     lines = content.count("\n") + 1
     assert lines <= 200, f"AGENTS.md is {lines} lines, exceeds the 200-line K.I.S.S. limit"
+
+
+def test_no_scripts_megaplan_tracked_in_repo():
+    """No file under scripts/megaplan/ is tracked in git."""
+    import subprocess
+    result = subprocess.run(
+        ["git", "ls-files", "scripts/megaplan/"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.strip() == "", f"Found tracked files under scripts/megaplan/: {result.stdout}"

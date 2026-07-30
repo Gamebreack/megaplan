@@ -626,6 +626,21 @@ def cmd_selftest(args):
         print(f"selftest FAIL: {project_dir} is not a directory", file=sys.stderr)
         return 1
 
+    templates_dir = os.path.join(project_dir, "templates")
+    skills_dir = os.path.join(project_dir, "skills")
+    bootstrap_script = os.path.join(project_dir, "scripts", "bootstrap.py")
+
+    if (
+        os.path.isdir(templates_dir)
+        and os.path.isdir(skills_dir)
+        and os.path.isfile(bootstrap_script)
+    ):
+        print(
+            "--selftest verifies an installed project; this is the framework source.",
+            file=sys.stderr,
+        )
+        return 1
+
     errors = []
 
     # --- File-presence check (always runs — fast path) ---

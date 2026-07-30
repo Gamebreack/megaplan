@@ -700,6 +700,29 @@ def test_selftest_verifies_file_hashes(integrity_manifest_setup):
     assert "AGENTS.md" in result.stdout or "AGENTS.md" in result.stderr
 
 
+def test_selftest_exits_nonzero_in_framework_repo():
+    """--selftest in framework repo exits non-zero with exemption message."""
+    class Args:
+        project_dir = FRAMEWORK_REPO
+
+    result = verify_workflow.cmd_selftest(Args())
+    assert result != 0
+
+
+def test_selftest_passes_on_fresh_bootstrapped_install(tmp_path):
+    """--selftest on a fresh bootstrapped install exits 0."""
+    (tmp_path / ".git").mkdir()
+    bootstrap.lay_out_framework(
+        FRAMEWORK_REPO, str(tmp_path), with_wiki=False, force=False
+    )
+    bootstrap.install_pre_commit_hook(str(tmp_path), force=False)
+    class Args:
+        project_dir = str(tmp_path)
+
+    result = verify_workflow.cmd_selftest(Args())
+    assert result == 0
+
+
 def test_selftest_verifies_hook(integrity_manifest_setup):
     """After lay-out, modify the hook → selftest fails."""
     project_dir = integrity_manifest_setup

@@ -42,7 +42,12 @@ if [ -f "$REPO_ROOT/docs/megaplan/backlog.md" ]; then
         ARGS="--run-verifier"
     fi
 
-    if ! python3 "$REPO_ROOT/scripts/megaplan/validate_backlog.py" "$REPO_ROOT" $ARGS 2>&1; then
+    VALIDATOR="$REPO_ROOT/scripts/megaplan/validate_backlog.py"
+    if [ ! -f "$VALIDATOR" ]; then
+        VALIDATOR="$REPO_ROOT/scripts/validate_backlog.py"
+    fi
+
+    if ! python3 "$VALIDATOR" "$REPO_ROOT" $ARGS 2>&1; then
         echo ""
         echo "Megaplan validation FAILED. Commit blocked."
         echo "Fix the errors above and try again."

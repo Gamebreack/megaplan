@@ -5,8 +5,8 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B2 |
-| Status | pending |
-| Workflow Step | document (pre) |
+| Status | review |
+| Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
 | Wiki-Impact | none |
@@ -20,12 +20,12 @@ The framework repo contains exactly one copy of its own source. `--selftest` sta
 
 ## Scope
 
-- [ ] `git rm -r scripts/megaplan/` (10 duplicated scripts).
-- [ ] `git rm docs/megaplan/methodology.md` (duplicate of `docs/methodology.md`).
-- [ ] `git rm docs/megaplan/.integrity-manifest.json`.
-- [ ] Add `scripts/megaplan/` and `docs/megaplan/.integrity-manifest.json` to `.gitignore`.
-- [ ] Update `cmd_selftest` to exit non-zero with exemption message in framework repo.
-- [ ] Resolve untracked/ignored status of `SPEC.md` and document choice in `README.md`.
+- [x] `git rm -r scripts/megaplan/` (10 duplicated scripts).
+- [x] `git rm docs/megaplan/methodology.md` (duplicate of `docs/methodology.md`).
+- [x] `git rm docs/megaplan/.integrity-manifest.json`.
+- [x] Add `scripts/megaplan/` and `docs/megaplan/.integrity-manifest.json` to `.gitignore`.
+- [x] Update `cmd_selftest` to exit non-zero with exemption message in framework repo.
+- [x] Resolve untracked/ignored status of `SPEC.md` and document choice in `README.md`.
 
 ## Non-goals
 
@@ -42,10 +42,14 @@ The framework repo contains exactly one copy of its own source. `--selftest` sta
 
 ## Verification & Acceptance Criteria
 
-- [ ] `git ls-files scripts/megaplan/` returns nothing.
-- [ ] `python scripts/megaplan.py selftest` in framework repo exits non-zero with exemption message.
-- [ ] `pytest` passes; `ruff check .` clean.
-- [ ] Status `review` in both files, same commit.
+- [x] `git ls-files scripts/megaplan/` returns nothing.
+- [x] `python scripts/megaplan.py selftest` in framework repo exits non-zero with exemption message.
+- [x] `pytest` passes; `ruff check .` clean.
+- [x] Status `review` in both files, same commit.
+
+## Notes
+
+- Bootstrapping honesty: D-B2 ran under current weak gates before D-B3 landed.
 
 ## Traceability
 

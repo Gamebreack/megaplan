@@ -12,7 +12,7 @@ AI agents start with zero memory each session. Megaplan fixes that by encoding *
 
 **The workflow is mandatory.** Every B-item follows: `document (pre) → red → green → blue → document (post) → COMPLETE`. No production code before a failing test. No closing an item without updating docs.
 
-**Dual-update discipline.** Every status change updates both the global `backlog.md` index and the individual B-item detail file in the same commit. Drift between the two is a documentation bug.
+**Dual-update discipline:** Every status change updates both the global `backlog.md` index and the individual B-item detail file in the same commit. Generated `SPEC.md` files are ephemeral workflow artifacts and are listed in `.gitignore` so they are not tracked in git repositories.
 
 See `docs/methodology.md` for the full reference.
 
