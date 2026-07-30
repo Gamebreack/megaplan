@@ -11,7 +11,7 @@
 | Verification | TDD |
 | Wiki-Impact | none |
 | Depends on | D-B1 |
-| Target | `scripts/verify_workflow.py`, `docs/megaplan/.workflow-state.json`, `templates/backlog-item.md`, `AGENTS.md`, `docs/methodology.md` |
+| Target | `scripts/verify_workflow.py`, `docs/megaplan/.workflow-state.json`, `templates/backlog-item.md`, `AGENTS.md`, `docs/methodology.md`, `docs/megaplan/adr/002-red-green-observed.md`, `docs/megaplan/glossary.md`, `tests/test_verify_workflow.py`, `tests/test_validate_backlog.py`, `tests/test_install_docs.py` |
 | Last updated | 2026-07-30 |
 
 ## Outcome
@@ -66,6 +66,20 @@
 ## Notes
 
 - Bootstrapping honesty: Subject to D-B1 gates landed.
+
+### Round-2 `Target` correction (found by `megaplan review D-B3`)
+
+The packet reported three files commit `6e1634e` changed but never declared, two of them
+this item's own Traceability deliverables:
+
+| Path | Why it belongs in `Target` |
+|---|---|
+| `docs/megaplan/adr/002-red-green-observed.md` | this item's Traceability section requires `ADR-002` |
+| `docs/megaplan/glossary.md` | same section requires the `red`, `green`, `world-gate`, `declaration-gate` entries |
+| `tests/test_validate_backlog.py` | changed by the status/step work, not named by any Test-plan row |
+
+`tests/test_verify_workflow.py` and `tests/test_install_docs.py` are added too; every
+Test-plan row names one of them.
 
 ### Operator decision — `.workflow-state.json` is committed
 
