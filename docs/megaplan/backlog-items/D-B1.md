@@ -11,7 +11,7 @@
 | Verification | TDD |
 | Wiki-Impact | none |
 | Depends on | — |
-| Target | `scripts/verify_workflow.py`, `tests/test_verify_workflow.py` |
+| Target | `scripts/verify_workflow.py`, `scripts/validate_backlog.py`, `-scripts/megaplan/validate_backlog.py`, `tests/test_verify_workflow.py` |
 | Last updated | 2026-07-30 |
 
 ## Outcome
@@ -50,3 +50,24 @@
 ## Traceability
 
 - Pedigree: C-B3 (unified CLI runner) — bug escaped because no test covered the flag.
+
+### Round-2 `Target` correction (found by `megaplan review D-B1`)
+
+The packet reported two files this item's commit (`204e692`) changed but never declared:
+
+| Path | What changed | Declared as |
+|---|---|---|
+| `scripts/validate_backlog.py` | one line, part of the `os.<pathfn>` typo audit | plain entry |
+| `scripts/megaplan/validate_backlog.py` | the same line in the then-committed self-install copy | `-scripts/megaplan/validate_backlog.py` |
+
+The second is declared with the `-` deletion prefix from the D-B4 round-2 amendment: D-B2
+removed that whole directory from the repo and `.gitignore`s it, so the correct
+post-condition is that it must **not** exist. A local bootstrap install may still sit
+there; the gate treats a git-ignored path as absent.
+
+### Still-open gap, reported not hidden
+
+`megaplan review D-B1` reports **No .workflow-state.json entry for D-B1**. True, not false:
+this item ran before D-B3 created the evidence file (cycle rule 8, bootstrapping honesty).
+Not back-filled — a fabricated red record is the exact failure mode this cycle exists to
+abolish.
