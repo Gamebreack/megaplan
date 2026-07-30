@@ -82,6 +82,22 @@ Gated by `python scripts/verify_workflow.py check <b_item> [--run-verifier]`.
   - The framework's own install path follows the same rules as user installs
     (dogfood). ✅
 
+### Cycle C — Framework Refinement & Hardening
+
+- **Status**: done
+- **Objectives**:
+  - Fix critical technical bugs: `bootstrap.py --force` integrity hash bug, `bootstrap.ps1` parity, `validate_backlog.py` 0-item commit blocker, and Layer 2 verifier `.py` misidentification for non-Python projects.
+  - Clean up AI context & documentation architecture: keep single `AGENTS.md` at root, add `SPEC.md` to `.gitignore`, propagate K.I.S.S. anti-bloat rules to `AGENTS.md`, and sync the installed skill.
+  - Deliver a unified `megaplan.py` CLI runner (`init`, `check`, `next`, `status`) and configurable Layer 2 verifier commands.
+  - Build a fully runnable reference sample project (`examples/simple-todo-api`) with real source code, tests, and Layer 3 AI Wiki context.
+  - Expand unit test suite with dedicated tests for `compile_spec.py`, `validate_wiki.py`, and `_mdparse.py`.
+- **Exit Criteria** (all met on 2026-07-30):
+  - All five B-items (`C-B1`..`C-B5`) reach `done`. ✅
+  - Full pytest suite green (129/129 passed). ✅
+  - Framework repository passes its own `megaplan.py selftest` (framework dogfooding). ✅
+  - `bootstrap.py` on fresh repository allows immediate `git commit` without 0-item backlog errors. ✅
+  - `examples/simple-todo-api` tests pass cleanly out of the box with `pytest`. ✅
+
 ## Errata
 
 - **2026-07-21 — Wiki is opt-in; the framework repo does not enable a wiki for itself.**

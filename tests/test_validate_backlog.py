@@ -426,3 +426,36 @@ def test_advisories_dont_block_main(tmp_path, capsys):
     captured = capsys.readouterr()
     combined = captured.out + captured.err
     assert "3/3" in combined and "100%" in combined
+
+
+def test_empty_backlog_allows_commit(tmp_path, capsys):
+    """An empty backlog index table emits a notice but does not fail validate_backlog."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    megaplan_dir = repo / "docs" / "megaplan"
+    megaplan_dir.mkdir(parents=True)
+    backlog = megaplan_dir / "backlog.md"
+    backlog.write_text(
+        "# Backlog\n\n## Index\n\n"
+        "| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+    )
+    glossary = megaplan_dir / "glossary.md"
+    glossary.write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition | Canonical example | Common confusions |\n"
+        "|------|------------|-------------------|-------------------|\n"
+        "| TermA | DefA | — | — |\n"
+    )
+
+    with patch("sys.argv", ["validate_backlog.py", str(repo)]):
+        try:
+            validate_backlog.main()
+            rc = 0
+        except SystemExit as e:
+            rc = e.code
+
+    assert rc == 0
+    captured = capsys.readouterr()
+    combined = captured.out + captured.err
+    assert "No backlog items found" in combined or "Notice" in combined or "0 items" in combined
+

@@ -35,7 +35,7 @@ def build_wiki_context(repo_root, item_content):
                 page = f.read()
             meta, body = parse_front_matter(page)
             module = (meta.get("module") or "").strip().lower()
-            if module and module in haystack:
+            if module and re.search(r"\b" + re.escape(module) + r"\b", haystack):
                 rel = os.path.relpath(page_path, wiki_dir)
                 candidates.append((rel, body.strip()))
 

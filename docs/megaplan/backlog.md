@@ -32,3 +32,8 @@ Notes section. Don't leave it `in-progress` — mark it `done` and list the drif
 | B-B3 | Path transformation for laid-out docs | done | — | — | [B-B3](backlog-items/B-B3.md) |
 | B-B4 | User-facing install UX (pipe-args, harnesses, polish) | done | — | — | [B-B4](backlog-items/B-B4.md) |
 | B-B5 | Windows support (`bootstrap.ps1`) | done | — | — | [B-B5](backlog-items/B-B5.md) |
+| C-B1 | Critical verification & platform hardening | done | — | — | [C-B1](backlog-items/C-B1.md) |
+| C-B2 | Template ergonomics, skill sync & anti-bloat | done | — | C-B1 | [C-B2](backlog-items/C-B2.md) |
+| C-B3 | Unified CLI runner & configurable verifiers | done | — | C-B1 | [C-B3](backlog-items/C-B3.md) |
+| C-B4 | Runnable sample project with source & tests | done | — | C-B2, C-B3 | [C-B4](backlog-items/C-B4.md) |
+| C-B5 | Dedicated unit test suite expansion | done | — | C-B1, C-B3 | [C-B5](backlog-items/C-B5.md) |

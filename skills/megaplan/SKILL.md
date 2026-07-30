@@ -28,7 +28,7 @@ The fastest way is the dumb-install bootstrap:
 curl -sSL https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/bootstrap.py | python3 -
 ```
 
-Run in the user's project directory (any git repo). The bootstrap lays out `AGENTS.md`, `docs/megaplan/`, the framework scripts, and the pre-commit hook. It resolves the latest version automatically; pin with `--ref v2.0.0`. Verify any time with `python scripts/megaplan/verify_workflow.py --selftest`.
+Run in the user's project directory (any git repo). The bootstrap lays out `AGENTS.md`, `docs/megaplan/`, the framework scripts, and the pre-commit hook. It resolves the latest version automatically; pin with `--ref v2.0.0`. Verify any time with `python scripts/megaplan/megaplan.py selftest`.
 
 ## How it works
 
@@ -113,7 +113,7 @@ docs/megaplan/
 ## Verification gates (mandatory)
 
 Before advancing a workflow step, run the gate script:
-  `python scripts/verify_workflow.py check <b_item_path> [--run-verifier]`
+  `python scripts/megaplan/megaplan.py check <b_item_path> [--run-verifier]`
 
 | Gate | Transition | Checks |
 |------|------------|--------|
@@ -123,7 +123,7 @@ Before advancing a workflow step, run the gate script:
 | Layer 2 | blue → doc | Tests + lint pass (`--run-verifier`) |
 | Layer 3 | doc → COMPLETE | Backlog + glossary dual-updated; AI wiki ingested (opt-in, if `wiki/` exists) |
 
-Install pre-commit hooks: `python scripts/setup_hooks.py`
+Install pre-commit hooks: `python scripts/megaplan/setup_hooks.py`
 See `references/methodology.md` for the full 3-Layer reference. The AI wiki
 (`docs/megaplan/wiki/`) is AI-targeted, derived/disposable context — source docs
 win on conflict; waive per-item with `Wiki-Impact: none`.
@@ -162,7 +162,7 @@ win on conflict; waive per-item with `Wiki-Impact: none`.
 
 ## Reference
 
-Detailed methodology: [references/methodology.md](references/methodology.md)
+Detailed methodology: [docs/methodology.md](docs/methodology.md)
 Templates for bootstrapping new projects: [templates/](templates/)
 
 ## Quick reference
@@ -170,11 +170,11 @@ Templates for bootstrapping new projects: [templates/](templates/)
 * Status: `pending` | `in-progress` | `done` | `superseded`
 * Bugs: `<CYCLE>-B<N>.B<M>` (parent B-item N, sequential bug M)
 * Startup checks:
-  1. Compile to `SPEC.md` (`python scripts/compile_spec.py <path_to_b_item>`)
+  1. Compile to `SPEC.md` (`python scripts/megaplan/compile_spec.py <path_to_b_item>`)
   2. Read source B-item, `docs/megaplan/glossary.md`, and the AI wiki if present (`docs/megaplan/wiki/INDEX.md`)
   3. Ensure dependencies are `done`
   4. Follow workflow (Red before Green unless Exception applies)
-  5. Run `verify_workflow.py check <b_item_path>` before advancing each step
+  5. Run `python scripts/megaplan/megaplan.py check <b_item_path>` before advancing each step
 
 
 <!-- megaplan v2.0.0 -->

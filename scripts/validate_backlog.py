@@ -113,7 +113,7 @@ def parse_detail_status(detail_path):
     return metadata.get("status")
 
 
-def validate_glossary(project_root):
+def validate_glossary(project_root, allow_empty=False):
     errors = []
     glossary_map_path = os.path.join(
         project_root, "docs", "megaplan", "glossary-map.md"
@@ -195,7 +195,10 @@ def validate_glossary(project_root):
                             terms_found += 1
 
         if not errors and terms_found == 0:
-            errors.append(f"Glossary '{rel_path}' contains no terms.")
+            if allow_empty:
+                sys.stderr.write(f"Notice: Glossary '{rel_path}' contains no terms yet.\n")
+            else:
+                errors.append(f"Glossary '{rel_path}' contains no terms.")
 
     return errors
 
@@ -334,11 +337,10 @@ def main():
     errors = []
 
     if not items:
-        print("Error: No backlog items found in the index table.", file=sys.stderr)
-        sys.exit(1)
+        print("Notice: No backlog items found in index table.", file=sys.stderr)
 
     # Validate Glossary
-    glossary_errors = validate_glossary(project_root)
+    glossary_errors = validate_glossary(project_root, allow_empty=(not items))
     errors.extend(glossary_errors)
 
     # Validate AI wiki structure (opt-in: no-op unless docs/megaplan/wiki/ exists)

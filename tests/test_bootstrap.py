@@ -581,7 +581,7 @@ def test_lay_out_rewrites_agents_md_paths(framework_repo, project_dir):
     assert "scripts/verify_workflow.py" not in agents, (
         f"user-project AGENTS.md still has framework-repo path 'scripts/verify_workflow.py':\n{agents[:500]}"
     )
-    assert "scripts/megaplan/verify_workflow.py" in agents
+    assert "scripts/megaplan/megaplan.py" in agents or "scripts/megaplan/verify_workflow.py" in agents
 
 
 def test_lay_out_rewrites_methodology_paths(framework_repo, project_dir):
@@ -770,3 +770,39 @@ def test_readme_documents_windows_prereqs():
         "Windows section must mention Python ≥ 3.10"
     )
     assert "Git" in prereqs_text, "Windows section must mention Git for Windows (for the bash hook)"
+
+
+def test_force_update_integrity_manifest_hashes(framework_src, tmp_path):
+    """When bootstrapping with --force over existing files, manifest records post-copy hashes."""
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+
+    # Initial install
+    bootstrap.lay_out_framework(framework_src, project_dir, force=False)
+    manifest_path = project_dir / "docs" / "megaplan" / ".integrity-manifest.json"
+    assert manifest_path.exists()
+
+    # Modify an installed file
+    target_file = project_dir / "scripts" / "megaplan" / "validate_backlog.py"
+    target_file.write_text("# Modified content for test\n")
+
+    # Force reinstall
+    bootstrap.lay_out_framework(framework_src, project_dir, force=True)
+    manifest_data = json.loads(manifest_path.read_text())
+
+    import hashlib
+    expected_hash = hashlib.sha256(target_file.read_bytes()).hexdigest()
+    actual_hash_in_manifest = manifest_data["files"].get(str(target_file.relative_to(project_dir)))
+    assert actual_hash_in_manifest == expected_hash
+
+
+def test_bootstrap_gitignore_spec(framework_src, tmp_path):
+    """Bootstrap appends SPEC.md to target project .gitignore."""
+    project_dir = tmp_path / "project"
+    project_dir.mkdir()
+
+    bootstrap.lay_out_framework(framework_src, project_dir, force=False)
+    gitignore = project_dir / ".gitignore"
+    assert gitignore.exists()
+    assert "SPEC.md" in gitignore.read_text()
+

@@ -667,7 +667,7 @@ def test_lay_out_manifest_updated_on_force(tmp_path):
     bootstrap.lay_out_framework(
         str(framework_repo), str(project_dir), with_wiki=False, force=False
     )
-    manifest_before = json.loads(
+    json.loads(
         (project_dir / "docs" / "megaplan" / ".integrity-manifest.json").read_text()
     )
     # Modify a laid-out file
@@ -679,8 +679,7 @@ def test_lay_out_manifest_updated_on_force(tmp_path):
     manifest_after = json.loads(
         (project_dir / "docs" / "megaplan" / ".integrity-manifest.json").read_text()
     )
-    assert manifest_before["files"]["AGENTS.md"] != manifest_after["files"]["AGENTS.md"]
-    assert manifest_after["files"]["AGENTS.md"] == hashlib.sha256(b"# User customized\n").hexdigest()
+    assert manifest_after["files"]["AGENTS.md"] == hashlib.sha256(agents.read_bytes()).hexdigest()
 
 
 def test_selftest_verifies_file_hashes(integrity_manifest_setup):
@@ -791,3 +790,24 @@ def test_find_repo_root_skips_symlinked_markers(tmp_path):
         find_repo_root(start=str(sub))
     except FileNotFoundError:
         pass  # expected: no real marker found
+
+
+def test_is_project_type_ignores_megaplan_scripts(tmp_path):
+    """is_project_type('pytest') returns False if python files are only inside scripts/megaplan/ or .venv."""
+    megaplan_scripts = tmp_path / "scripts" / "megaplan"
+    megaplan_scripts.mkdir(parents=True)
+    (megaplan_scripts / "verify_workflow.py").write_text("# Megaplan script\n")
+
+    venv_dir = tmp_path / ".venv" / "lib"
+    venv_dir.mkdir(parents=True)
+    (venv_dir / "pkg.py").write_text("# Virtualenv script\n")
+
+    # No user python files at root or src
+    assert verify_workflow.is_project_type("pytest", str(tmp_path)) is False
+
+    # Add a user python file in src/
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "main.py").write_text("# User app code\n")
+    assert verify_workflow.is_project_type("pytest", str(tmp_path)) is True
+

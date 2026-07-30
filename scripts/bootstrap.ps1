@@ -52,7 +52,6 @@ $Layout = @{
     "templates/glossary.md"            = "docs/megaplan/glossary.md"
     "templates/backlog-item.md"        = "docs/megaplan/backlog-items/_template.md"
     "templates/adr.md"                 = "docs/megaplan/adr/_template.md"
-    "skills/megaplan/SKILL.md"         = "SKILL.md"
 }
 
 # Wiki layout (only laid out with -WithWiki)
@@ -68,7 +67,7 @@ $WikiLayout = @{
 $Scripts = @(
     "_mdparse.py", "_wiki_map.py", "compile_spec.py",
     "validate_backlog.py", "validate_wiki.py", "verify_workflow.py",
-    "ingest_wiki.py", "setup_hooks.py"
+    "ingest_wiki.py", "setup_hooks.py", "megaplan.py"
 )
 
 # Path rewrites: applied in descending-from-length order during file copy
@@ -335,6 +334,39 @@ function Copy-LayoutFiles {
     Write-Host "Lay-out: $written files written, $skipped skipped."
 }
 
+function Write-IntegrityManifest {
+    param([string]$ProjectDir, [hashtable]$LayoutMap, [string[]]$ScriptList)
+
+    $manifestPath = Join-Path $ProjectDir "docs" "megaplan" ".integrity-manifest.json"
+    $files = [ordered]@{}
+
+    foreach ($entry in $LayoutMap.GetEnumerator()) {
+        $dst = Join-Path $ProjectDir $entry.Value
+        if (Test-Path $dst) {
+            $sha = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLower()
+            $rel = $entry.Value.Replace("\", "/")
+            $files[$rel] = $sha
+        }
+    }
+
+    foreach ($script in $ScriptList) {
+        $dst = Join-Path $ProjectDir "scripts" "megaplan" $script
+        if (Test-Path $dst) {
+            $sha = (Get-FileHash -Path $dst -Algorithm SHA256).Hash.ToLower()
+            $rel = "scripts/megaplan/$script"
+            $files[$rel] = $sha
+        }
+    }
+
+    $manifest = [ordered]@{ files = $files; hook = @{} }
+    $manifestJson = $manifest | ConvertTo-Json -Depth 5
+    $manifestDir = Split-Path $manifestPath -Parent
+    if (-not (Test-Path $manifestDir)) {
+        New-Item -ItemType Directory -Force -Path $manifestDir | Out-Null
+    }
+    [System.IO.File]::WriteAllText($manifestPath, $manifestJson)
+}
+
 function Main {
     $resolvedDir = [System.IO.Path]::GetFullPath($ProjectDir)
 
@@ -363,6 +395,7 @@ function Main {
 
     # 3. Lay out files
     Copy-LayoutFiles -SrcDir $srcDir -ProjectDir $resolvedDir -IncludeWiki:$WithWiki -ForceOverwrite:$Force
+    Write-IntegrityManifest -ProjectDir $resolvedDir -LayoutMap $Layout -ScriptList $Scripts
 
     # 4. Install pre-commit hook
     if (-not $SkipHook) {

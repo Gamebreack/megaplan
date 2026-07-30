@@ -45,7 +45,6 @@ GITHUB_TARBALL_BRANCH = (
 # Each entry: (source_path_in_framework, dest_path_in_project).
 LAYOUT = [
     ("AGENTS.md", "AGENTS.md"),
-    ("skills/megaplan/SKILL.md", "SKILL.md"),
     ("docs/methodology.md", "docs/megaplan/methodology.md"),
     ("templates/megaplan.md", "docs/megaplan/megaplan.md"),
     ("templates/backlog.md", "docs/megaplan/backlog.md"),
@@ -73,6 +72,7 @@ SCRIPT_FILES = [
     "verify_workflow.py",
     "ingest_wiki.py",
     "setup_hooks.py",
+    "megaplan.py",
 ]
 
 
@@ -338,20 +338,11 @@ def _write_integrity_manifest(
             pass
 
     # Compute hashes for all laid-out files (both "written" and "skipped").
-    # When a file was overwritten (status == "written"), prefer the hash
-    # that was captured *before* the copy (pre_copy_hashes), so the
-    # manifest records the state the file was in *prior* to being
-    # overwritten by --force.  Files that were newly written (no
-    # pre-copy hash) or skipped are hashed from disk after writing.
+    # For all files on disk post-copy, record their actual SHA-256.
     for dst_path, status in results:
         if status in ("written", "skipped") and os.path.exists(dst_path):
             relpath = os.path.relpath(dst_path, project_dir)
-            if pre_copy_hashes and dst_path in pre_copy_hashes:
-                sha = pre_copy_hashes[dst_path]
-            else:
-                sha = hashlib.sha256(
-                    open(dst_path, "rb").read()
-                ).hexdigest()
+            sha = hashlib.sha256(open(dst_path, "rb").read()).hexdigest()
             existing_files[relpath] = sha
 
     manifest = {"files": existing_files, "hook": existing_hook}
@@ -485,6 +476,21 @@ def lay_out_framework(src, project_dir, *, with_wiki=False, force=False, framewo
         else:
             written = _copy_file(src_path, dst_path, force=force)
         results.append((dst_path, "written" if written else "skipped"))
+
+    # Ensure SPEC.md is added to target project .gitignore
+    gitignore_path = os.path.join(project_dir, ".gitignore")
+    spec_entry = "SPEC.md"
+    if os.path.exists(gitignore_path):
+        with open(gitignore_path, "r", encoding="utf-8") as f:
+            gi_content = f.read()
+        if spec_entry not in gi_content:
+            with open(gitignore_path, "a", encoding="utf-8") as f:
+                if not gi_content.endswith("\n") and gi_content:
+                    f.write("\n")
+                f.write(f"{spec_entry}\n")
+    else:
+        with open(gitignore_path, "w", encoding="utf-8") as f:
+            f.write(f"{spec_entry}\n")
 
     # Write integrity manifest only when at least one file was actually copied
     # (first lay-out or --force).  On a non-force re-lay-out with nothing written,

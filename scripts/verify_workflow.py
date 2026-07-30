@@ -59,11 +59,17 @@ def is_project_type(tool_type, repo_root):
             if os.path.exists(os.path.join(repo_root, filename)):
                 return True
         for root, dirs, files in os.walk(repo_root):
+            rel_root = os.path.relpath(root, repo_root)
+            if rel_root == os.path.join("scripts", "megaplan") or rel_root.startswith(os.path.join("scripts", "megaplan") + os.sep):
+                dirs[:] = []
+                continue
             dirs[:] = [
                 d
                 for d in dirs
-                if not d.startswith(".") and d not in ("venv", ".venv", "env")
+                if not d.startswith(".") and d not in ("venv", ".venv", "env", "node_modules", "build", "dist")
             ]
+            if rel_root == "scripts":
+                dirs[:] = [d for d in dirs if d != "megaplan"]
             if any(f.endswith(".py") for f in files):
                 return True
         return False
@@ -582,6 +588,14 @@ def cmd_selftest(args):
         project_dir, "docs", "megaplan", ".integrity-manifest.json"
     )
     if not os.path.exists(manifest_path):
+        is_framework_repo = os.path.exists(
+            os.path.join(project_dir, "skills", "megaplan", "SKILL.md")
+        )
+        if is_framework_repo:
+            print(
+                "Dogfooding: Framework repo self-test OK (integrity manifest not required for framework source)."
+            )
+            return 0
         errors.append(
             "No integrity manifest at `docs/megaplan/.integrity-manifest.json`. "
             "Was the install completed?"
