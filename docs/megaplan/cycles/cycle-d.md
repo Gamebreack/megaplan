@@ -1281,3 +1281,37 @@ into `## Notes`.
   identity, and to reject a `Validated-by` change made in the same commit as source
   changes. Both are checkable from the repo without cryptography. **This is a defect in the
   reviewer's original D-B5 specification**, not in its implementation.
+
+---
+
+## Cycle D closed out by D-B12
+
+- [x] **Twelve** items at `review`, each commit naming exactly one B-item. D-B12 took five
+      (`document (pre)`, red, green, blue, `document (post)`).
+- [x] The three defects listed in D-B12's Scope are closed. The fourth scope bullet — core
+      `scripts/*.py` LOC — is **measured and recorded, box left open**: 3,427 lines over nine
+      files against 3,251 over ten at `17a1977`, with 3,963 tracked lines deleted across the
+      cycle. Whether that meets "net reduction of ~1,400 LOC" is the operator's call.
+- [x] The installed product was driven end to end for the first time
+      (`tests/test_smoke_end_to_end.py`, 32 assertions): every gate in D-B12's blocking list
+      observed blocking and then passing, with transcripts in that item's Notes.
+- [ ] **Ten bug items filed, none fixed** — `D-B6.B2`, `B-B2.B1`, `D-B10.B1`, `D-B10.B2`,
+      `D-B10.B3`, `D-B3.B2`, `D-B3.B3`, `D-B3.B4`, `D-B5.B3`, `D-B5.B4`. Tabulated with
+      severity, cause and reproduction in `backlog-items/D-B12.md`. Two are load-bearing:
+      `megaplan review` cannot run in an installed project at all (`D-B6.B2`), and
+      `megaplan selftest` fails permanently after a user's first legitimate edit
+      (`B-B2.B1`). Scheduling them is the operator's call — hence the open box.
+- [x] A 13-point friction log, in D-B12's Notes.
+- [ ] No item marked `done`. The operator closes the cycle.
+
+### The two corrections D-B12 makes to this plan
+
+1. **Scope bullet 2's premise was wrong.** It asks to bring `docs/megaplan/backlog.md` in
+   line with `templates/backlog.md`; the template carried the *same* stale vocabulary, so
+   round-2 finding 6's "`templates/backlog.md` is correct" does not hold. The named file was
+   fixed; the template is filed as `D-B5.B4` rather than fixed outside `Target`.
+2. **Scope bullet 3 asked to clear a value that was not there.** `D-B5.md`'s Metadata table
+   carried no `Validated-by` row at all — the two that appear in the file are quoted `grep`
+   output inside a fenced block in `## Notes`, which no parser reads as metadata. The row is
+   now declared as `—`, which is what `review` requires. Nothing false was removed, because
+   nothing a gate could see was there.
