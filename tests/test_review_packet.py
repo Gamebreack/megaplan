@@ -245,3 +245,40 @@ def test_regression_c_b4_at_6d3e879_names_the_nonexistent_target(tmp_path):
 
     _, gaps = review_packet.build_review_packet(str(item), str(tmp_path))
     assert any("examples/todo-app" in g for g in gaps), gaps
+
+
+def test_another_items_commit_is_not_attributed_to_this_item(tmp_path):
+    """The diff is the union of commits naming *this* item, not `base..HEAD`.
+
+    Found by running the packet over the whole cycle: with a bare `..HEAD` range,
+    reviewing D-B4 reported 14 files belonging to D-B2, D-B6, D-B7, D-B8 and D-B9
+    because they were committed in between. That is the same class of false gap
+    D-B6.B1 was reopened to remove.
+    """
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "config", "user.email", "t@example.com")
+    _git(tmp_path, "config", "user.name", "t")
+    (tmp_path / "widget.py").write_text("# v1\n")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "--no-verify", "-m", "chore: base")
+    base = _git(tmp_path, "rev-parse", "HEAD").strip()
+
+    item = tmp_path / "0-B1.md"
+    item.write_text(_item_text("`widget.py`"))
+    verify_workflow.save_workflow_state(str(tmp_path), {
+        "0-B1": {
+            "step": "green", "test_cmd": "pytest", "verification": "tdd",
+            "failing": ["t::x"], "sha": base, "recorded_at_commit": base,
+        }
+    })
+    (tmp_path / "widget.py").write_text("# v2\n")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "--no-verify", "-m", "feat(0-B1): change widget")
+
+    (tmp_path / "someone_elses.py").write_text("# another item's file\n")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "--no-verify", "-m", "feat(0-B2): unrelated work")
+
+    packet, gaps = review_packet.build_review_packet(str(item), str(tmp_path))
+    assert not any("someone_elses.py" in g for g in gaps), gaps
+    assert "someone_elses.py" not in packet, packet

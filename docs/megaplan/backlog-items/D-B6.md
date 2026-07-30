@@ -55,6 +55,7 @@ Amendment (round 2) — `D-B6.B1` and the unimplemented spec:
 | Unit | `tests/test_review_packet.py` | `## Diff` renders `git diff --stat` over the recorded range, not a commit log. |
 | Unit | `tests/test_review_packet.py` | A Scope bullet with no Test plan row appears in Gaps. |
 | Regression | `tests/test_review_packet.py` | `C-B4` at `6d3e879`: Gaps names the non-existent `examples/todo-app`. |
+| Regression | `tests/test_review_packet.py` | Another item's commit between this item's commits is not attributed to it. |
 
 ## Verification & Acceptance Criteria
 
@@ -109,17 +110,38 @@ Every caller was audited, not only the reporting one:
 
 ### Deviations from the spec — read these
 
-1. **The diff range is `<recorded_at_commit>..<tip>`, not `..HEAD`.** `tip` is the newest
-   commit after `recorded_at_commit` whose subject names the item, falling back to `HEAD`.
-   When the item is the tip of the branch — the case the packet is written for — the two
-   are identical. When it is not, bare `HEAD` attributes every *later* item's files to
-   this one: reviewing D-B7 with `..HEAD` reported 30-odd files from D-B8…D-B11 as
-   undeclared. The literal spec would have made the section useless in retrospect.
+1. **The diff is the union of the commits whose subject names the item**, not
+   `<recorded_at_commit>..HEAD`. D-B10's one-commit-per-B-item hook makes the subject an
+   authoritative label, so this is exactly the item's own diff. When no commit names the
+   item yet (work in progress) it falls back to `<recorded_at_commit>..HEAD`.
+
+   Two intermediate versions were wrong and are recorded because the bug class is the
+   point of this item: the literal `..HEAD` attributed 30-odd files from D-B8…D-B11 to
+   D-B7, and a `<base>..<newest commit naming the item>` range attributed 14 files from
+   D-B2/D-B6/D-B7/D-B8/D-B9 to D-B4, whose two commits straddle them. Both were found by
+   running the packet over all eleven items rather than by reading the code, and the third
+   version is locked by
+   `test_another_items_commit_is_not_attributed_to_this_item`.
+
+   Known limit: `recorded_at_commit` reflects the item's **latest** red only, so the
+   fallback window is not the item's full history. It is unused whenever the item has a
+   commit, which is every closed item.
 2. **A file named in the item's `## Test plan` counts as declared**, as does the item's own
-   detail file, `backlog.md`, `.workflow-state.json`, `SPEC.md` and `docs/megaplan/cycles/`.
-   The Test plan is the item's own declaration of which files it touches, and the rest is
-   bookkeeping every item edits. Without this the packet flagged every test file in the
-   cycle.
+   detail file and the plan tree — `backlog.md`, `megaplan.md`, `backlog-items/`,
+   `cycles/`, `.workflow-state.json`, `SPEC.md` — matched as substrings so a nested
+   `docs/megaplan/` under `examples/` is covered too. The Test plan is the item's own
+   declaration of which files it touches, and the plan tree is bookkeeping every item
+   edits. Without this the packet flagged every test file in the cycle, and D-B5 (which
+   trimmed the status vocabulary across all 16 historical items) reported 18 gaps.
+
+   The exemption is deliberately **not** the whole of `docs/megaplan/`:
+   `docs/megaplan/adr/` and `docs/megaplan/glossary.md` are deliverables, and leaving them
+   flagged caught three real omissions in D-B3's and D-B5's `Target` rows.
+
+   Residual weakness, stated plainly: because a Test-plan row's own wording can satisfy
+   the Scope-bullet matcher, an author can clear that gap by choosing words rather than by
+   writing a test. It is a word-overlap heuristic, not a proof, and this packet informs the
+   operator rather than deciding (the item's stated non-goal).
 3. **Two of the original spec's five Gaps inputs are NOT implemented**, deliberately:
    - *"`Target` paths absent from the diff"* — an item with more than one commit (D-B4 now
      has two) has a `recorded_at_commit` from the latest red only, so paths touched by the

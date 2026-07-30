@@ -28,12 +28,17 @@ from verify_workflow import (  # noqa: E402
 
 # Bookkeeping every item touches. Their presence in a diff is not a claim about
 # scope, so they are never flagged as changed-outside-Target.
+# The plan tree itself, in any `docs/megaplan/` in the repo. Every item edits it,
+# so its presence in a diff is not a claim about scope. Deliberately *not*
+# exhaustive over `docs/megaplan/`: `adr/` and `glossary.md` are deliverables and
+# stay flagged. Matched as substrings so nested trees (examples/) are covered too.
 BOOKKEEPING = (
     "docs/megaplan/backlog.md",
+    "docs/megaplan/megaplan.md",
     "docs/megaplan/.workflow-state.json",
-    "SPEC.md",
+    "docs/megaplan/backlog-items/",
+    "docs/megaplan/cycles/",
 )
-BOOKKEEPING_DIRS = ("docs/megaplan/cycles/",)
 _PATH_TOKEN = re.compile(r"[\w./-]+\.[A-Za-z0-9]{1,5}")
 
 
@@ -44,17 +49,19 @@ def _git(repo_root, *args):
     return result.stdout if result.returncode == 0 else ""
 
 
-def _item_tip(repo_root, item_id, base):
-    """The item's own tip: the newest commit after `base` naming it, else HEAD.
+def _item_commits(repo_root, item_id):
+    """Commits whose subject names `item_id`, oldest first.
 
-    Deviation from the spec's literal `<recorded_at_commit>..HEAD`, recorded in
-    D-B6's Notes: when the item is the tip these are the same range, and when it
-    is not, bare HEAD attributes every later item's files to this one.
+    The one-commit-per-B-item rule (D-B10) makes the subject an authoritative
+    label, so this is the item's own diff. Deviation from the spec's literal
+    `<recorded_at_commit>..HEAD`, recorded in D-B6's Notes: that range also
+    contains every *other* item committed in between.
     """
-    for line in _git(repo_root, "log", "--format=%h %s", f"{base}..HEAD").splitlines():
+    out = []
+    for line in _git(repo_root, "log", "--format=%h %s").splitlines():
         if re.search(r"\(" + re.escape(item_id) + r"\)", line):
-            return line.split()[0]
-    return "HEAD"
+            out.append(line.split()[0])
+    return list(reversed(out))
 
 
 def _scope_bullets(scope):
@@ -80,9 +87,9 @@ def _declared_paths(target_val):
 
 
 def _is_declared(path, declared, item_path):
-    if path in BOOKKEEPING or path == item_path:
+    if path == item_path or path == "SPEC.md":
         return True
-    if path.startswith(BOOKKEEPING_DIRS):
+    if any(marker in path for marker in BOOKKEEPING):
         return True
     return any(path == d or path.startswith(d + "/") for d in declared)
 
@@ -153,20 +160,27 @@ def build_review_packet(b_item_path, repo_root, format_md=False):
     # --- Diff: git diff --stat over the item's own window ---
     sections.append("\n## Diff\n")
     base = (entry or {}).get("recorded_at_commit") or (entry or {}).get("sha")
-    changed = []
-    if not base:
-        sections.append(
-            "(no `recorded_at_commit` on record — cannot bound the item's diff)"
-        )
+    commits = _item_commits(repo_root, item_id)
+    changed, stats = [], []
+    if commits:
+        sections.append(f"**Commits naming {item_id}:** {', '.join(commits)}\n")
+        for sha in commits:
+            stats.append(_git(repo_root, "diff", "--stat", f"{sha}~1..{sha}").strip())
+            changed += _git(
+                repo_root, "diff", "--name-only", f"{sha}~1..{sha}"
+            ).splitlines()
+    elif base:
+        # Not yet committed: everything since the item entered document (pre).
+        sections.append(f"**Range:** `{base}..HEAD` (uncommitted work in progress)\n")
+        stats.append(_git(repo_root, "diff", "--stat", f"{base}..HEAD").strip())
+        changed += _git(repo_root, "diff", "--name-only", f"{base}..HEAD").splitlines()
     else:
-        tip = _item_tip(repo_root, item_id, base)
-        rng = f"{base}..{tip}"
-        sections.append(f"**Range:** `{rng}`\n")
-        stat = _git(repo_root, "diff", "--stat", rng).strip()
-        sections.append(f"```\n{stat or '(no changes)'}\n```")
-        changed = [
-            p for p in _git(repo_root, "diff", "--name-only", rng).splitlines() if p
-        ]
+        sections.append(
+            "(no commit names this item and no `recorded_at_commit` on record — "
+            "cannot bound the item's diff)"
+        )
+    changed = sorted({p for p in changed if p})
+    sections.append("```\n" + ("\n".join(s for s in stats if s) or "(no changes)") + "\n```")
 
     # The Test plan names files too, and it is just as much the item's own
     # declaration as `Target` is, so a file it names is not an undeclared change.
