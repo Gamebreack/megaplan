@@ -324,28 +324,49 @@ def test_example_project_backlog_valid():
             assert e.code == 0, f"Expected exit code 0, got {e.code}"
 
 
-def test_d_b5_at_review_declares_an_empty_validated_by():
+def test_d_b5_at_review_declares_an_empty_validated_by(tmp_path):
     """D-B12, operator decision 2: at `review` the field must be empty.
 
     `D-B5.md` carried no `Validated-by` row at all, so the field the item itself
     introduced was absent from the item that introduced it. It is now declared
-    and empty, and the tree still validates.
+    and empty, and the real file still validates.
+
+    The real `D-B5.md` is copied into a throwaway tree rather than validated in
+    place: `validate_tree` runs the project's test suite for any `in-progress`
+    item, so validating megaplan's own tree from inside megaplan's own suite
+    re-enters the suite (see bug `D-B3.B4` in `D-B12`'s Notes).
     """
+    import shutil
+
     sys.path.append(
         os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
     )
     from _mdparse import parse_detail_metadata
 
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    detail = os.path.join(repo_root, "docs", "megaplan", "backlog-items", "D-B5.md")
-    meta = parse_detail_metadata(detail)
+    real = os.path.join(repo_root, "docs", "megaplan", "backlog-items", "D-B5.md")
+    meta = parse_detail_metadata(real)
     assert meta.get("status") == "review", meta.get("status")
     assert "validated-by" in meta, "D-B5.md declares no Validated-by row"
     assert meta["validated-by"] in ("—", "-"), (
         f"D-B5 is at review, so Validated-by must be empty: {meta['validated-by']!r}"
     )
-    errors = [e for e in validate_backlog.validate_tree(repo_root) if "D-B5" in e]
-    assert errors == [], errors
+
+    megaplan_dir = tmp_path / "docs" / "megaplan"
+    (megaplan_dir / "backlog-items").mkdir(parents=True)
+    shutil.copy(real, megaplan_dir / "backlog-items" / "D-B5.md")
+    (megaplan_dir / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n\n"
+        "| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        "| D-B5 | review status and the Validated-by gate | review | — | — | "
+        "[D-B5](backlog-items/D-B5.md) |\n"
+    )
+    (megaplan_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n"
+        "| Validated-by | The operator's signature on a `done` item. |\n"
+    )
+    assert validate_backlog.validate_tree(str(tmp_path)) == []
 
 
 # --------------------------------------------------------------------------- #

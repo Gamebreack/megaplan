@@ -88,7 +88,14 @@ def main():
         help="Output format (text or md)",
     )
 
-    args = parser.parse_args()
+    # `init` is a thin front for bootstrap.py, which owns the install flags and
+    # the messages for the retired ones. Anything this parser does not know is
+    # forwarded there, so a retired flag gets bootstrap's explanation instead of
+    # a bare `unrecognized arguments` from argparse. Every other subcommand
+    # stays strict.
+    args, passthrough = parser.parse_known_args()
+    if passthrough and args.command != "init":
+        parser.error("unrecognized arguments: " + " ".join(passthrough))
 
     if args.command == "init":
         try:
@@ -103,6 +110,7 @@ def main():
             argv.append("--force")
         if args.ref:
             argv.extend(["--ref", args.ref])
+        argv.extend(passthrough)
         sys.argv = argv
         return bootstrap.main()
 

@@ -6,11 +6,16 @@
 |--------|---------|
 | `pending` | Defined, not started |
 | `in-progress` | Actively being worked on |
-| `done` | Delivered; code and docs in place |
+| `review` | The agent believes the item is complete; awaiting operator validation |
+| `done` | Delivered and accepted by the human operator |
 | `superseded` | Was delivered but later replaced; kept for traceability |
 
-**Drift:** When an item is `done` but has known issues, document the drift in the item's
-Notes section. Don't leave it `in-progress` — mark it `done` and list the drift explicitly.
+An agent must never write `done` and must never write a `Validated-by` value. Both are the
+operator's. Set `review` and hand back.
+
+**Drift:** When an item is `review` or `done` with known issues, document the drift in the
+item's Notes section. Don't leave it `in-progress` — set `review` and list the drift
+explicitly.
 
 ## Rules
 
