@@ -110,7 +110,7 @@ You can also install Megaplan via AI coding tool marketplaces:
 
 | Path | Purpose |
 |------|---------|
-| `AGENTS.md` | The skill — copied to your project root by the bootstrap |
+| `AGENTS.md` | The agent-facing rules — **generated** from `docs/methodology.md`, copied to your project root by the bootstrap. Never edit by hand. |
 | `templates/megaplan.md` | Starter for your project root plan |
 | `templates/backlog.md` | Starter for your backlog index |
 | `templates/glossary.md` | Starter for your domain glossary |
@@ -119,11 +119,12 @@ You can also install Megaplan via AI coding tool marketplaces:
 | `scripts/bootstrap.py` | The dumb-install bootstrap (one-line install, all platforms) |
 | `scripts/megaplan.py` | Unified CLI runner (`init`, `check`, `status`, `selftest`) |
 | `scripts/compile_spec.py` | Compile a B-item into `SPEC.md` |
+| `scripts/compile_agents.py` | Compile `docs/methodology.md` into `AGENTS.md` |
 | `scripts/validate_backlog.py` | Verify backlog integrity and cycle sync |
 | `scripts/verify_workflow.py` | Workflow gate enforcement + `--selftest` |
 | `scripts/_mdparse.py` | Shared markdown helpers |
 | `scripts/setup_hooks.py` | Pre-commit hook installer |
-| `docs/methodology.md` | Full methodology reference |
+| `docs/methodology.md` | Full methodology reference — the single authored source for every rule |
 | `examples/simple-todo-api/` | Complete runnable example: Python Todo API with a pytest suite |
 | `contrib/wiki/` | Optional AI-wiki add-on (extracted from core; not installed) |
 

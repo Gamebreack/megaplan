@@ -216,3 +216,70 @@ def test_no_core_script_imports_contrib():
     assert (REPO_ROOT / "contrib" / "wiki" / "README.md").exists(), (
         "contrib/wiki/README.md pointer must exist"
     )
+
+
+# --------------------------------------------------------------------------- #
+# D-B9: AGENTS.md is generated; SKILL.md is a pointer
+# --------------------------------------------------------------------------- #
+
+
+def test_committed_agents_md_matches_generator_output():
+    """`AGENTS.md` on disk is exactly what `compile_agents.py` emits."""
+    sys.path.append(str(REPO_ROOT / "scripts"))
+    import compile_agents
+
+    expected = compile_agents.compile_agents(METHODOLOGY.read_text())
+    assert AGENTS.read_text() == expected, (
+        "AGENTS.md is stale — run python scripts/compile_agents.py"
+    )
+
+
+def test_skill_md_is_at_most_40_lines():
+    lines = SKILL.read_text().splitlines()
+    assert len(lines) <= 40, f"SKILL.md is {len(lines)} lines, must be <= 40"
+
+
+def test_methodology_carries_the_kiss_section_agent_marked():
+    """The K.I.S.S./anti-bloat content lives in methodology.md, agent-marked."""
+    content = METHODOLOGY.read_text()
+    assert "K.I.S.S." in content, "methodology.md must carry the K.I.S.S. section"
+
+    idx = content.index("K.I.S.S.")
+    heading_start = content.rindex("\n#", 0, idx)
+    next_heading = content.find("\n## ", idx)
+    section = content[heading_start : next_heading if next_heading != -1 else len(content)]
+    assert "<!-- agent -->" in section, (
+        "the K.I.S.S. section must be <!-- agent -->-marked so it reaches AGENTS.md"
+    )
+
+
+def test_no_rationale_prose_reaches_agents_md():
+    """Three phrases that exist only inside <!-- human --> blocks stay out."""
+    agents = AGENTS.read_text()
+    for phrase in (
+        "An AI session starts with zero memory",
+        "Canonical patterns",
+        "Why it works for AI agents",
+    ):
+        assert phrase not in agents, f"rationale leaked into AGENTS.md: {phrase!r}"
+
+
+def _relative_links(text):
+    import re
+
+    for label, target in re.findall(r"\[([^\]]*)\]\(([^)]+)\)", text):
+        target = target.split("#")[0].strip()
+        if not target or target.startswith(("http://", "https://", "mailto:")):
+            continue
+        yield label, target
+
+
+def test_every_relative_link_resolves():
+    """Relative links in AGENTS.md, SKILL.md, README.md, methodology.md resolve."""
+    broken = []
+    for doc in (AGENTS, SKILL, README, METHODOLOGY):
+        for label, target in _relative_links(doc.read_text()):
+            resolved = (doc.parent / target).resolve()
+            if not resolved.exists():
+                broken.append(f"{doc.relative_to(REPO_ROOT)}: [{label}]({target})")
+    assert not broken, f"broken relative links: {broken}"

@@ -653,3 +653,57 @@ def test_target_path_with_underscore_is_not_mangled(tmp_path):
             "document-post", str(item), str(tmp_path)
         )
     assert not any("Target path does not exist" in e for e in errors), errors
+
+
+# --------------------------------------------------------------------------- #
+# D-B9: AGENTS.md is a generated artifact, gated on freshness
+# --------------------------------------------------------------------------- #
+
+
+def _agents_freshness_fixture(tmp_path):
+    (tmp_path / "docs").mkdir()
+    methodology = tmp_path / "docs" / "methodology.md"
+    agents = tmp_path / "AGENTS.md"
+    agents.write_text("<!-- generated -->\n# Megaplan\n")
+    methodology.write_text("# Megaplan — Methodology Reference\n")
+    return methodology, agents
+
+
+def test_stale_agents_md_blocks_with_regenerate_hint(tmp_path):
+    """AGENTS.md older than methodology.md blocks, naming compile_agents.py."""
+    methodology, agents = _agents_freshness_fixture(tmp_path)
+    os.utime(agents, (1_000_000, 1_000_000))
+    os.utime(methodology, (2_000_000, 2_000_000))
+
+    errors = verify_workflow.check_agents_freshness(str(tmp_path))
+    assert any("AGENTS.md is stale" in e for e in errors), errors
+    assert any("scripts/compile_agents.py" in e for e in errors), errors
+
+
+def test_fresh_agents_md_passes_the_gate(tmp_path):
+    """A freshly generated AGENTS.md passes the freshness gate."""
+    methodology, agents = _agents_freshness_fixture(tmp_path)
+    os.utime(methodology, (1_000_000, 1_000_000))
+    os.utime(agents, (2_000_000, 2_000_000))
+    assert verify_workflow.check_agents_freshness(str(tmp_path)) == []
+
+
+def test_agents_freshness_is_wired_into_the_document_pre_gate(tmp_path):
+    """The staleness check runs as part of `check` at document (pre)."""
+    methodology, agents = _agents_freshness_fixture(tmp_path)
+    (tmp_path / "SPEC.md").write_text("SPEC for 0-B1.md\n")
+    item = tmp_path / "0-B1.md"
+    item.write_text(
+        "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        "| ID | 0-B1 |\n| Status | review |\n| Workflow Step | document (pre) |\n"
+    )
+    os.utime(agents, (1_000_000, 1_000_000))
+    os.utime(methodology, (2_000_000, 2_000_000))
+    os.utime(tmp_path / "SPEC.md", (3_000_000, 3_000_000))
+
+    with patch("verify_workflow.get_test_command", return_value="pytest"), \
+         patch("verify_workflow.run_command", return_value=(False, "FAILED", "")):
+        errors = verify_workflow.check_step_gate(
+            "document-pre", str(item), str(tmp_path)
+        )
+    assert any("AGENTS.md is stale" in e for e in errors), errors

@@ -45,6 +45,7 @@ LAYOUT = [
 # Framework scripts, all under scripts/megaplan/ in the project.
 SCRIPT_FILES = [
     "_mdparse.py",
+    "compile_agents.py",
     "compile_spec.py",
     "validate_backlog.py",
     "verify_workflow.py",

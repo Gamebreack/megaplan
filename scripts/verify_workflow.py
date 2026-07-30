@@ -159,6 +159,36 @@ def check_layer1_spec(b_item_path, repo_root):
     return errors
 
 
+# `AGENTS.md` is generated from the authored methodology doc. The framework repo
+# keeps the source at docs/; a bootstrapped project gets it at docs/megaplan/.
+AGENTS_SOURCE_CANDIDATES = ["docs/methodology.md", "docs/megaplan/methodology.md"]
+
+
+def check_agents_freshness(repo_root):
+    """Fail when the generated `AGENTS.md` is older than its authored source.
+
+    Same mtime comparison `check_layer1_spec` uses for `SPEC.md` — the one
+    artifact in megaplan that has never drifted. No-op when either file is
+    absent (a project may not have adopted the generator).
+    """
+    errors = []
+    agents_path = os.path.join(repo_root, "AGENTS.md")
+    source = None
+    for rel in AGENTS_SOURCE_CANDIDATES:
+        candidate = os.path.join(repo_root, *rel.split("/"))
+        if os.path.exists(candidate):
+            source = candidate
+            break
+    if source is None or not os.path.exists(agents_path):
+        return errors
+
+    if os.path.getmtime(source) > os.path.getmtime(agents_path):
+        errors.append(
+            "AGENTS.md is stale — run python scripts/compile_agents.py"
+        )
+    return errors
+
+
 def load_custom_verifiers(repo_root):
     """Load custom verifier command overrides from .megaplan.json or megaplan.md."""
     custom = {}
@@ -416,6 +446,7 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
     if current_step == "document-pre":
         spec_errors = check_layer1_spec(b_item_path, repo_root)
         errors.extend(spec_errors)
+        errors.extend(check_agents_freshness(repo_root))
 
         if verification_mode == "none":
             notes = parse_markdown_section(item_content, "Notes")
@@ -684,6 +715,7 @@ REQUIRED_SELFTEST_FILES = [
     "AGENTS.md",
     "scripts/megaplan/verify_workflow.py",
     "scripts/megaplan/validate_backlog.py",
+    "scripts/megaplan/compile_agents.py",
     "scripts/megaplan/compile_spec.py",
     "scripts/megaplan/setup_hooks.py",
     "scripts/megaplan/megaplan.py",

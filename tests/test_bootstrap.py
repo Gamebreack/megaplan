@@ -599,3 +599,31 @@ def test_gitignore_exact_line_match_preserves_comment_and_negation(framework_src
     assert "# Do not ignore SPEC.md comments" in lines
     assert "!SPEC.md" in lines
     assert lines.count("SPEC.md") == 1
+
+
+def test_bootstrapped_project_can_regenerate_its_own_agents_md(framework_repo, project_dir):
+    """An installed project runs compile_agents.py and reproduces its AGENTS.md."""
+    import subprocess
+
+    with patch.object(sys, "argv", [
+        "bootstrap.py",
+        "--from-local", str(framework_repo),
+        "--project-dir", str(project_dir),
+    ]):
+        assert bootstrap.main() == 0
+
+    compiler = project_dir / "scripts" / "megaplan" / "compile_agents.py"
+    assert compiler.exists(), "compile_agents.py must be installed into the project"
+    assert (project_dir / "docs" / "megaplan" / "methodology.md").exists()
+
+    before = (project_dir / "AGENTS.md").read_text()
+    result = subprocess.run(
+        [sys.executable, str(compiler)],
+        cwd=str(project_dir),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert (project_dir / "AGENTS.md").read_text() == before, (
+        "regenerating in the installed project must reproduce the installed AGENTS.md"
+    )
