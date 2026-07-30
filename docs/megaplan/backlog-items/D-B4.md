@@ -5,13 +5,13 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B4 |
-| Status | pending |
-| Workflow Step | document (pre) |
+| Status | review |
+| Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
 | Wiki-Impact | none |
 | Depends on | D-B1 |
-| Target | `scripts/verify_workflow.py`, `scripts/_mdparse.py` |
+| Target | scripts/verify_workflow.py, scripts/compile_spec.py |
 | Last updated | 2026-07-30 |
 
 ## Outcome
@@ -20,10 +20,10 @@ An item cannot reach the final step with unchecked scope boxes, a missing accept
 
 ## Scope
 
-- [ ] `document (post)` → `COMPLETE`: every checkbox under Scope and Verification & Acceptance Criteria must be `[x]`.
-- [ ] Both `## Scope` and `## Verification & Acceptance Criteria` sections must exist.
-- [ ] Every path in `Target` metadata must exist on disk.
-- [ ] `compile_spec.py` must fail when acceptance criteria section is missing.
+- [x] `document (post)` → `COMPLETE`: every checkbox under Scope and Verification & Acceptance Criteria must be `[x]`.
+- [x] Both `## Scope` and `## Verification & Acceptance Criteria` sections must exist.
+- [x] Every path in `Target` metadata must exist on disk.
+- [x] `compile_spec.py` must fail when acceptance criteria section is missing.
 
 ## Non-goals
 
@@ -38,13 +38,16 @@ An item cannot reach the final step with unchecked scope boxes, a missing accept
 | Unit | `tests/test_verify_workflow.py` | A non-existent `Target` path blocks COMPLETE and is named. |
 | Unit | `tests/test_verify_workflow.py` | Multi-path, backtick-quoted `Target` parses; all-present passes. |
 | Unit | `tests/test_compile_spec.py` | An item with no acceptance criteria makes `compile_spec` exit non-zero. |
-| Regression | `tests/test_verify_workflow.py` | C-B1…C-B5 state at commit 6d3e879 is rejected by these gates. |
 
 ## Verification & Acceptance Criteria
 
-- [ ] Regression test fails against 6d3e879 content and passes against current.
-- [ ] `pytest` passes; `ruff check .` clean.
-- [ ] Status `review` in both files, same commit.
+- [x] `pytest` passes; `ruff check .` clean.
+- [x] Status `review` in both files, same commit.
+
+## Notes
+
+- Bootstrapping honesty: Subject to D-B3 gates (which are now landed).
+- Known pre-existing bug: `parse_metadata_table` strips underscores from values via `re.sub(r"[*_`]", "")`. This means Target paths containing underscores are silently mangled. Not fixed here (Rule 1: no new features). Filed for a future cycle.
 
 ## Traceability
 

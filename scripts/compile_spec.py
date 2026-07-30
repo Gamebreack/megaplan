@@ -109,6 +109,9 @@ def compile_spec(b_item_path, spec_output_path="SPEC.md"):
         content, "Verification & Acceptance Criteria"
     ) or parse_markdown_section(content, "Acceptance criteria")
 
+    if not criteria or not criteria.strip() or criteria.strip() in ("—", "-"):
+        raise ValueError("No acceptance criteria defined in B-item.")
+
     spec_content = f"""# Agent Task Specification: {title}
 
 > [!IMPORTANT]

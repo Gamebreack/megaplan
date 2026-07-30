@@ -481,6 +481,18 @@ def parse_failing_node_ids(cmd, stdout, stderr):
     return failing
 
 
+def parse_target_paths(target_val):
+    if not target_val or target_val.strip() in ("", "—", "-"):
+        return []
+    raw_paths = re.split(r",", target_val)
+    paths = []
+    for p in raw_paths:
+        cleaned = p.strip().strip("`").strip()
+        if cleaned and cleaned not in ("—", "-"):
+            paths.append(cleaned)
+    return paths
+
+
 def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
     errors = []
 
@@ -585,6 +597,36 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
         errors.extend(verifier_errors)
 
     elif current_step == "document-post":
+        # D-B4 Claim gates: Target paths existence
+        target_val = meta.get("target", "")
+        for tpath in parse_target_paths(target_val):
+            resolved = os.path.realpath(os.path.join(repo_root, tpath))
+            if not os.path.exists(resolved):
+                errors.append(f"Gate FAIL: Target path does not exist on disk: {tpath}")
+
+        # D-B4 Claim gates: Scope and Acceptance Criteria checkboxes
+        scope_sec = parse_markdown_section(item_content, "Scope")
+        if not scope_sec or not scope_sec.strip():
+            errors.append("Gate FAIL: Missing ## Scope section in B-item.")
+        else:
+            for line in scope_sec.splitlines():
+                if re.match(r"^\s*-\s*\[\s*\]", line):
+                    errors.append(f"Gate FAIL: Unchecked Scope box: {line.strip()}")
+
+        criteria_sec = parse_markdown_section(
+            item_content, "Verification & Acceptance Criteria"
+        ) or parse_markdown_section(item_content, "Acceptance criteria")
+        if not criteria_sec or not criteria_sec.strip() or criteria_sec.strip() in ("—", "-"):
+            errors.append(
+                "Gate FAIL: Missing ## Verification & Acceptance Criteria section in B-item."
+            )
+        else:
+            for line in criteria_sec.splitlines():
+                if re.match(r"^\s*-\s*\[\s*\]", line):
+                    errors.append(
+                        f"Gate FAIL: Unchecked Acceptance Criteria box: {line.strip()}"
+                    )
+
         ingestion_errors = check_layer3_ingestion(repo_root, b_item_path)
         errors.extend(ingestion_errors)
         try:

@@ -49,7 +49,8 @@ def test_compile_spec_full_file_generation(tmp_path):
         "## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n\n"
         "## Outcome\nTest outcome description.\n\n"
         "## Scope\n- [ ] Task 1\n\n"
-        "## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover test |\n"
+        "## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover test |\n\n"
+        "## Verification & Acceptance Criteria\n- [x] Criteria 1\n"
     )
     item_file.write_text(item_content)
     spec_out = str(tmp_path / "SPEC.md")
@@ -68,3 +69,13 @@ def test_compile_spec_path_traversal_validation(tmp_path):
     outside_spec = "/tmp/outside_spec.md"
     with pytest.raises(ValueError):
         compile_spec.compile_spec(str(tmp_path / "AGENTS.md"), spec_output_path=outside_spec)
+
+
+def test_compile_spec_missing_acceptance_criteria_raises(tmp_path):
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    item_file = tmp_path / "0-B1.md"
+    item_file.write_text("# 0-B1\n\n## Outcome\nOutcome\n\n## Scope\n- [ ] Task\n")
+    spec_out = str(tmp_path / "SPEC.md")
+    with pytest.raises(ValueError) as exc:
+        compile_spec.compile_spec(str(item_file), spec_output_path=spec_out)
+    assert "No acceptance criteria" in str(exc.value)

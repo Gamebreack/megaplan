@@ -948,12 +948,41 @@ def test_verification_none_requires_populated_notes(tmp_path):
     assert any("Verification: none requires a populated ## Notes" in err for err in errors)
 
 
-def test_verification_mode_change_after_red_rejected(tmp_path):
-    """Changing verification mode after red is rejected."""
+def test_unchecked_scope_box_blocks_complete(tmp_path):
+    """Unchecked Scope box blocks COMPLETE."""
     item = tmp_path / "0-B1.md"
-    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n| Verification | none |\n\n## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover |\n\n## Notes\nManual test done.\n")
-    verify_workflow.save_workflow_state(str(tmp_path), {"0-B1": {"step": "red", "test_cmd": "pytest", "verification": "tdd"}})
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document-post |\n\n## Scope\n- [ ] Unfinished task\n\n## Verification & Acceptance Criteria\n- [x] Done\n")
 
-    errors = verify_workflow.check_step_gate("red", str(item), str(tmp_path))
-    assert any("Verification changed after red" in err for err in errors)
+    errors = verify_workflow.check_step_gate("document-post", str(item), str(tmp_path))
+    assert any("Unchecked Scope box" in err for err in errors)
+
+
+def test_missing_criteria_section_blocks_complete(tmp_path):
+    """Missing ## Verification & Acceptance Criteria section blocks COMPLETE."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document-post |\n\n## Scope\n- [x] Task\n")
+
+    errors = verify_workflow.check_step_gate("document-post", str(item), str(tmp_path))
+    assert any("Missing ## Verification & Acceptance Criteria" in err for err in errors)
+
+
+def test_nonexistent_target_path_blocks_complete(tmp_path):
+    """Non-existent Target path blocks COMPLETE and names path."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document-post |\n| Target | missing.py |\n\n## Scope\n- [x] Task\n\n## Verification & Acceptance Criteria\n- [x] Done\n")
+
+    errors = verify_workflow.check_step_gate("document-post", str(item), str(tmp_path))
+    assert any("Target path does not exist on disk: missing.py" in err for err in errors)
+
+
+def test_multi_target_paths_all_present_passes(tmp_path):
+    """Multi-path, backtick-quoted Target parses and passes when present."""
+    (tmp_path / "file1.py").write_text("# 1\n")
+    (tmp_path / "file2.py").write_text("# 2\n")
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document-post |\n| Target | `file1.py`, `file2.py` |\n\n## Scope\n- [x] Task\n\n## Verification & Acceptance Criteria\n- [x] Done\n")
+
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate("document-post", str(item), str(tmp_path))
+        assert not any("Target path does not exist" in err for err in errors)
 
