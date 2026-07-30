@@ -429,3 +429,22 @@ def test_spec_md_is_ignored_not_tracked_and_the_choice_is_documented():
     assert "SPEC.md" in content and ".gitignore" in content, (
         "README.md must document that SPEC.md is ignored rather than tracked"
     )
+
+
+# --------------------------------------------------------------------------- #
+# D-B8: git is a documented prerequisite of the clone-based bootstrap
+# --------------------------------------------------------------------------- #
+
+
+def test_readme_documents_git_as_a_prerequisite():
+    """The installer shells out to `git clone`, so `git` must be a stated prereq."""
+    content = README.read_text()
+    prereq_lines = [
+        line for line in content.splitlines() if "prerequisit" in line.lower()
+    ]
+    assert prereq_lines, "README.md must state the prerequisites"
+    # Bolded, so a passing mention like "any git repo" cannot satisfy it.
+    assert any(
+        re.search(r"\*\*git(?: for windows)?\*\*", line, re.IGNORECASE)
+        for line in prereq_lines
+    ), f"README.md must name git as a prerequisite: {prereq_lines}"

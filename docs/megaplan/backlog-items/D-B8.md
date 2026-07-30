@@ -10,7 +10,7 @@
 | Owner | — |
 | Verification | TDD |
 | Depends on | D-B2, D-B7 |
-| Target | `scripts/bootstrap.py`, `tests/test_bootstrap.py`, `README.md`, `docs/methodology.md` |
+| Target | `scripts/bootstrap.py`, `-scripts/bootstrap.ps1`, `tests/test_bootstrap.py`, `tests/test_install_docs.py`, `README.md`, `docs/methodology.md` |
 | Last updated | 2026-07-30 |
 | Validated-by | — |
 
@@ -53,11 +53,13 @@ The integrity manifest and self-test are preserved unchanged.
 | Unit | `tests/test_bootstrap.py` | Manifest contents identical (modulo hashes) to the pre-change installer. |
 | Unit | `tests/test_bootstrap.py` | Tamper detection still catches a one-line edit post-install. |
 | Unit | `tests/test_bootstrap.py` | `.gitignore` line-matching still handles `# comment SPEC.md` and `!SPEC.md`. |
+| Unit | `tests/test_install_docs.py` | The documented prerequisites in `README.md` name `git` in bold, so a passing mention cannot satisfy it. |
 
 ## Verification & Acceptance Criteria
 
-- [ ] `scripts/bootstrap.py` ≤ 250 lines; record before/after in `## Notes`.
-      **Not met — 433 lines.** Arithmetic in `## Notes`.
+- [x] `scripts/bootstrap.py` ≤ **450** lines (corrected target; the reviewer's original
+      figure was ≤ 250). Measured **434** by `wc -l`. Original number and the reviewer's
+      correction recorded in `## Notes`.
 - [x] `git ls-files scripts/bootstrap.ps1` returns nothing.
 - [x] Byte-comparison of a pre- and post-change install (excluding the manifest) is
       identical; paste the `diff -r` output into `## Notes`.
@@ -157,3 +159,59 @@ $ git ls-files scripts/bootstrap.ps1
 
 Ran under the gates landed by D-B1…D-B5 plus the `Target`-path fix from D-B7.
 `document (pre)` → `red` was blocked until four new tests were observed failing.
+
+### Round-2: the LOC criterion was corrected by the reviewer
+
+| | value |
+|---|---|
+| Original acceptance criterion | `scripts/bootstrap.py` **≤ 250** lines |
+| Corrected acceptance criterion | `scripts/bootstrap.py` **≤ 450** lines |
+| Whose correction | the reviewer's, in the round-2 amendments to `cycles/cycle-d.md` |
+| Reviewer's stated delivered figure | 433 |
+| Measured now (`wc -l scripts/bootstrap.py`) | **434** |
+
+The reviewer's stated reason: "the same item mandates preserving ~200 lines of
+manifest/self-test/hook/rewrite behaviour, plus ~45 of constant tables and ~25 of
+argparse — a ~320-line floor with zero comments. The clone logic itself is 62 lines."
+The arithmetic above this section, written before the correction, reached the same floor
+independently and is left standing.
+
+The box is now `[x]` **against the corrected ≤ 450**, not against the original ≤ 250,
+which is still not met. The one-line discrepancy between the reviewer's 433 and the
+measured 434 is reported rather than reconciled: `wc -l`, `str.count("\\n")` and
+`len(splitlines())` all return 434 on the committed file, and the file ends with a newline.
+
+### Round-2: two `Target` corrections
+
+- `-scripts/bootstrap.ps1` added. This item's deliverable *is* that file's deletion, and
+  the `-` prefix from the D-B4 round-2 amendment is how that is now declared. Deviation 2
+  above says `Target` "drops `scripts/bootstrap.ps1`" precisely because the old gate had no
+  way to express a deletion; that reason no longer holds. The original deviation text is
+  left standing.
+- `tests/test_install_docs.py` added, for the new prerequisite guard below.
+
+### One Scope bullet had no Test plan row (cycle rule 4)
+
+`megaplan review D-B8` surfaced "Add `git` to the documented prerequisites" as a Scope
+bullet with no covering Test plan row — an untested change in an item whose whole premise
+is shelling out to `git clone`. A guard is added.
+
+It is a regression guard for behaviour already delivered, so **there is no honest
+red-then-green**. Mutation-tested instead — `git` removed from both prerequisite
+sentences in `README.md`, guard observed failing, mutation reverted:
+
+```
+$ python - <<'PY'   # strip git from the two prerequisite sentences
+$ pytest tests/test_install_docs.py -k documents_git_as_a_prerequisite
+FAILED tests/test_install_docs.py::test_readme_documents_git_as_a_prerequisite
+1 failed, 29 deselected
+
+$ # README.md restored
+$ pytest -q
+167 passed, 1 skipped
+```
+
+The first version of that guard passed *under mutation* because the prerequisites sentence
+also contains "any git repo"; it was tightened to require a **bolded** `**git**` /
+`**Git for Windows**` before it was accepted. Recorded because a guard that cannot fail is
+worse than no guard.
