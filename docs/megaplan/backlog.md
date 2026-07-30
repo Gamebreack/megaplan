@@ -37,3 +37,14 @@ Notes section. Don't leave it `in-progress` — mark it `done` and list the drif
 | C-B3 | Unified CLI runner & configurable verifiers | done | — | C-B1 | [C-B3](backlog-items/C-B3.md) |
 | C-B4 | Runnable sample project with source & tests | done | — | C-B2, C-B3 | [C-B4](backlog-items/C-B4.md) |
 | C-B5 | Dedicated unit test suite expansion | done | — | C-B1, C-B3 | [C-B5](backlog-items/C-B5.md) |
+| D-B1 | `os.path.isabs` fix and `check --project-dir` coverage | review | — | — | [D-B1](backlog-items/D-B1.md) |
+| D-B2 | Remove the committed self-install; framework repo explicitly exempt | pending | — | — | [D-B2](backlog-items/D-B2.md) |
+| D-B3 | Red/green evidence gates; verifier always on | pending | — | D-B1 | [D-B3](backlog-items/D-B3.md) |
+| D-B4 | Claim gates — checkboxes and `Target` paths | pending | — | D-B1 | [D-B4](backlog-items/D-B4.md) |
+| D-B5 | `review` status and the `Validated-by` gate | pending | — | D-B4 | [D-B5](backlog-items/D-B5.md) |
+| D-B6 | `megaplan review` — the operator's review packet | pending | — | D-B3, D-B5 | [D-B6](backlog-items/D-B6.md) |
+| D-B7 | Extract Layer 3 / the AI wiki | pending | — | — | [D-B7](backlog-items/D-B7.md) |
+| D-B8 | Bootstrap by clone-and-copy; delete `bootstrap.ps1` | pending | — | D-B2, D-B7 | [D-B8](backlog-items/D-B8.md) |
+| D-B9 | Collapse `SKILL.md` to a pointer; single-source `AGENTS.md` | pending | — | D-B7 | [D-B9](backlog-items/D-B9.md) |
+| D-B10 | Pre-commit hook enforces one commit per B-item | pending | — | D-B5 | [D-B10](backlog-items/D-B10.md) |
+| D-B11 | Validate every `docs/megaplan/` tree in the repo | pending | — | — | [D-B11](backlog-items/D-B11.md) |

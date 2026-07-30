@@ -811,3 +811,43 @@ def test_is_project_type_ignores_megaplan_scripts(tmp_path):
     (src_dir / "main.py").write_text("# User app code\n")
     assert verify_workflow.is_project_type("pytest", str(tmp_path)) is True
 
+
+def test_check_project_dir_flag_no_attribute_error(tmp_path):
+    """Invoking cmd_check with --project-dir and relative or absolute b_item path does not raise AttributeError."""
+    item_dir = tmp_path / "docs" / "megaplan" / "backlog-items"
+    item_dir.mkdir(parents=True)
+    item_file = item_dir / "0-B1.md"
+    item_file.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n")
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+
+    class Args:
+        b_item = "docs/megaplan/backlog-items/0-B1.md"
+        project_dir = str(tmp_path)
+
+    # Relative path with --project-dir
+    rc = verify_workflow.cmd_check(Args())
+    assert rc in (0, 1)
+
+    # Absolute path with --project-dir
+    Args.b_item = str(item_file)
+    rc_abs = verify_workflow.cmd_check(Args())
+    assert rc_abs in (0, 1)
+
+
+def test_no_os_pathfn_typos_in_scripts():
+    """Audit python files in scripts/ to ensure no invalid os.<pathfn> typos exist."""
+    import re
+    scripts_dir = os.path.join(FRAMEWORK_REPO, "scripts")
+    typo_pattern = re.compile(r"\bos\.(exists|join|dirname|relpath|basename|isabs|abspath)\b")
+    typos = []
+    for root, _, files in os.walk(scripts_dir):
+        for file in files:
+            if file.endswith(".py"):
+                path = os.path.join(root, file)
+                with open(path, "r", encoding="utf-8") as f:
+                    for line_no, line in enumerate(f, 1):
+                        match = typo_pattern.search(line)
+                        if match:
+                            typos.append(f"{path}:{line_no}: os.{match.group(1)}")
+    assert typos == [], f"Found os.<pathfn> typos in scripts: {typos}"
+

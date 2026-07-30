@@ -376,6 +376,7 @@ def main():
         "pending",
         "ready",
         "in-progress",
+        "review",
         "blocked",
         "external",
         "done",

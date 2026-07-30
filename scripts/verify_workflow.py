@@ -470,7 +470,7 @@ def cmd_check(args):
     project_dir = getattr(args, "project_dir", ".") or "."
     b_item_path = (
         args.b_item
-        if os.isabs(args.b_item)
+        if os.path.isabs(args.b_item)
         else os.path.join(project_dir, args.b_item)
     )
 
@@ -524,7 +524,7 @@ def cmd_check(args):
         return 0
 
     gate_errors = check_step_gate(
-        current_step, b_item_path, repo_root, args.run_verifier
+        current_step, b_item_path, repo_root, getattr(args, "run_verifier", False)
     )
 
     if gate_errors:
