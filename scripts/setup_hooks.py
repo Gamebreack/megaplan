@@ -11,7 +11,8 @@ from _mdparse import find_repo_root
 
 
 HOOK_SCRIPT = """#!/bin/bash
-# Megaplan pre-commit hook — validates backlog integrity, glossary, and workflow gates
+# Megaplan pre-commit hook — validates every docs/megaplan/ tree in the repo:
+# backlog integrity, glossary, and workflow gates.
 set -e
 
 # Walk up from this script's location to find the project root (the dir
@@ -36,10 +37,10 @@ fi
 EXIT_CODE=0
 
 if [ -f "$REPO_ROOT/docs/megaplan/backlog.md" ]; then
-    echo "Megaplan: Validating backlog and active workflow gates..."
-    ARGS=""
+    echo "Megaplan: Validating every docs/megaplan/ tree and active workflow gates..."
+    ARGS="--all"
     if [ "$MEGAPLAN_RUN_VERIFIER" = "1" ]; then
-        ARGS="--run-verifier"
+        ARGS="$ARGS --run-verifier"
     fi
 
     VALIDATOR="$REPO_ROOT/scripts/megaplan/validate_backlog.py"

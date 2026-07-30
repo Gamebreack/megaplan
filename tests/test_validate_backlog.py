@@ -485,3 +485,136 @@ def test_item_without_wiki_impact_validates(tmp_path, capsys):
     assert not hasattr(validate_backlog, "freshness_advisory"), (
         "freshness_advisory() must be removed from validate_backlog"
     )
+
+
+# --------------------------------------------------------------------------- #
+# D-B11: validate every docs/megaplan/ tree in the repo
+# --------------------------------------------------------------------------- #
+
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+_VALID_BACKLOG = (
+    "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+    "|----|-------|--------|-------|------------|--------|\n"
+    "| 0-B1 | x | review | — | — | [0-B1](backlog-items/0-B1.md) |\n"
+)
+_VALID_ITEM = (
+    "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+    "| ID | 0-B1 |\n| Status | review |\n| Workflow Step | complete |\n"
+)
+_VALID_GLOSSARY = (
+    "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+)
+
+
+def _make_tree(root, *, orphan=False):
+    """Write a minimal valid megaplan tree at `root`; add an orphan if asked."""
+    mp = root / "docs" / "megaplan"
+    items = mp / "backlog-items"
+    items.mkdir(parents=True)
+    (mp / "backlog.md").write_text(_VALID_BACKLOG)
+    (mp / "glossary.md").write_text(_VALID_GLOSSARY)
+    (items / "0-B1.md").write_text(_VALID_ITEM)
+    if orphan:
+        (items / "A-B7.md").write_text(_VALID_ITEM.replace("0-B1", "A-B7"))
+    return root
+
+
+def _run_all(root, capsys):
+    with patch("sys.argv", ["validate_backlog.py", "--all", str(root)]):
+        try:
+            validate_backlog.main()
+            rc = 0
+        except SystemExit as e:
+            rc = e.code
+    captured = capsys.readouterr()
+    return rc, captured.out + captured.err
+
+
+def test_all_finds_and_validates_a_nested_tree(tmp_path, capsys):
+    """--all discovers a nested tree under examples/ as well as the root tree."""
+    _make_tree(tmp_path)
+    nested = tmp_path / "examples" / "todo"
+    nested.mkdir(parents=True)
+    _make_tree(nested)
+
+    trees = validate_backlog.discover_backlog_trees(str(tmp_path))
+    assert os.path.realpath(str(tmp_path)) in trees
+    assert os.path.realpath(str(nested)) in trees
+
+    rc, output = _run_all(tmp_path, capsys)
+    assert rc == 0, output
+    assert "2 tree" in output, output
+
+
+def test_all_reports_nested_failure_with_the_tree_path(tmp_path, capsys):
+    """A failure in a nested tree exits non-zero and names the tree path."""
+    _make_tree(tmp_path)
+    nested = tmp_path / "examples" / "broken"
+    nested.mkdir(parents=True)
+    _make_tree(nested, orphan=True)
+
+    rc, output = _run_all(tmp_path, capsys)
+    assert rc == 1, output
+    assert "examples/broken" in output, output
+    assert "Orphaned B-item" in output, output
+
+
+def test_all_skips_git_node_modules_and_venvs(tmp_path):
+    """--all does not descend into .git, node_modules or .venv."""
+    _make_tree(tmp_path)
+    for junk in (".git", "node_modules", ".venv"):
+        _make_tree(tmp_path / junk / "vendored")
+
+    trees = validate_backlog.discover_backlog_trees(str(tmp_path))
+    assert trees == [os.path.realpath(str(tmp_path))], trees
+
+
+def test_single_path_invocation_output_is_unchanged(tmp_path, capsys):
+    """Without --all the output is byte-identical to the pre-change behaviour."""
+    _make_tree(tmp_path)
+    with patch("sys.argv", ["validate_backlog.py", str(tmp_path)]):
+        try:
+            validate_backlog.main()
+            rc = 0
+        except SystemExit as e:
+            rc = e.code
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert captured.out == "Backlog validation passed successfully.\n"
+    assert captured.err == ""
+
+
+def test_regression_example_project_at_6d3e879_is_rejected_by_all(tmp_path, capsys):
+    """The example project as it shipped at 6d3e879 (5 orphans) is rejected.
+
+    Proves the pre-commit hook would have blocked the broken example project.
+    """
+    _make_tree(tmp_path)
+    nested = tmp_path / "examples" / "simple-todo-api"
+    listing = subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", "6d3e879",
+         "--", "examples/simple-todo-api/docs/megaplan"],
+        cwd=REPO_ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split()
+    assert listing, "could not read the example project at 6d3e879"
+    for path in listing:
+        rel = path.split("examples/simple-todo-api/", 1)[1]
+        dest = nested / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(
+            subprocess.run(
+                ["git", "show", f"6d3e879:{path}"],
+                cwd=REPO_ROOT, capture_output=True, check=True,
+            ).stdout
+        )
+
+    rc, output = _run_all(tmp_path, capsys)
+    assert rc == 1, output
+    assert "examples/simple-todo-api" in output, output
+    orphans = [
+        item for item in ("0-B2", "0-B3", "A-B1", "A-B2", "A-B3")
+        if f"'{item}.md'" in output
+    ]
+    assert len(orphans) == 5, f"expected 5 orphans, saw {orphans}\n{output}"

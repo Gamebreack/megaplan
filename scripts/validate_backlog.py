@@ -196,21 +196,50 @@ def validate_glossary(project_root, allow_empty=False):
     return errors
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Megaplan backlog integrity and workflow validation"
-    )
-    parser.add_argument(
-        "project_root", nargs="?", default=".", help="Path to project root"
-    )
-    parser.add_argument(
-        "--run-verifier",
-        action="store_true",
-        help="Run tests and linters for in-progress items",
-    )
-    args = parser.parse_args()
+# Directories that never contain a project's own megaplan tree.
+SKIP_DIRS = {
+    ".git",
+    "node_modules",
+    ".venv",
+    "venv",
+    "env",
+    "__pycache__",
+    ".tox",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "site-packages",
+    "dist",
+    "build",
+}
 
-    project_root = args.project_root
+
+def discover_backlog_trees(repo_root):
+    """Return every project root under `repo_root` holding docs/megaplan/backlog.md.
+
+    Sorted, deduplicated, real paths. `SKIP_DIRS` are pruned so vendored or
+    cached copies are never validated.
+    """
+    found = set()
+    repo_root = os.path.realpath(repo_root)
+    for dirpath, dirnames, filenames in os.walk(repo_root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        if "backlog.md" not in filenames:
+            continue
+        head, megaplan = os.path.split(dirpath)
+        project, docs = os.path.split(head)
+        if megaplan == "megaplan" and docs == "docs":
+            found.add(os.path.realpath(project))
+    return sorted(found)
+
+
+def validate_tree(project_root, run_verifier=False):
+    """Return the list of validation errors for one megaplan tree.
+
+    Raises SystemExit when the tree is unparseable (missing backlog.md, no
+    usable index table) — the single-path caller relies on that for its
+    original output, and `--all` converts it into an error string.
+    """
     backlog_path = os.path.join(project_root, "docs", "megaplan", "backlog.md")
     backlog_items_dir = os.path.join(project_root, "docs", "megaplan", "backlog-items")
 
@@ -421,7 +450,7 @@ def main():
                             norm_step,
                             detail_path,
                             project_root,
-                            run_verifier=args.run_verifier,
+                            run_verifier=run_verifier,
                         )
                         for err in gate_errors:
                             if "Layer 1" not in err:
@@ -453,6 +482,41 @@ def main():
                             f"but earlier cycle '{cycle}' has incomplete items: {', '.join(incomplete_items)}"
                         )
 
+    return errors
+
+
+def _validate_tree_guarded(project_root, run_verifier):
+    """`validate_tree` for the --all loop: an abort becomes an error string."""
+    try:
+        return validate_tree(project_root, run_verifier)
+    except SystemExit as e:
+        return [f"validation aborted (exit {e.code}); see the message above"]
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Megaplan backlog integrity and workflow validation"
+    )
+    parser.add_argument(
+        "project_root", nargs="?", default=".", help="Path to project root"
+    )
+    parser.add_argument(
+        "--run-verifier",
+        action="store_true",
+        help="Run tests and linters for in-progress items",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Validate every docs/megaplan/ tree under the given root, not just "
+        "the root one.",
+    )
+    args = parser.parse_args()
+
+    if args.all:
+        sys.exit(_main_all(args.project_root, args.run_verifier))
+
+    errors = validate_tree(args.project_root, args.run_verifier)
     if errors:
         print("Backlog validation failed with the following errors:", file=sys.stderr)
         for err in errors:
@@ -461,6 +525,44 @@ def main():
 
     print("Backlog validation passed successfully.")
     sys.exit(0)
+
+
+def _main_all(repo_root, run_verifier):
+    """Validate every discovered tree, tagging each message with its tree path."""
+    trees = discover_backlog_trees(repo_root)
+    if not trees:
+        print(
+            f"Error: no docs/megaplan/backlog.md found under '{repo_root}'",
+            file=sys.stderr,
+        )
+        return 1
+
+    root = os.path.realpath(repo_root)
+    failed = []
+    for tree in trees:
+        label = os.path.relpath(tree, root).replace(os.sep, "/")
+        if label == ".":
+            label = "<root>"
+        errors = _validate_tree_guarded(tree, run_verifier)
+        if errors:
+            failed.append(label)
+            print(
+                f"Backlog validation failed in '{label}' with the following errors:",
+                file=sys.stderr,
+            )
+            for err in errors:
+                print(f"  - [{label}] {err}", file=sys.stderr)
+
+    if failed:
+        print(
+            f"Backlog validation failed in {len(failed)} of {len(trees)} tree(s): "
+            + ", ".join(failed),
+            file=sys.stderr,
+        )
+        return 1
+
+    print(f"Backlog validation passed successfully in {len(trees)} tree(s).")
+    return 0
 
 
 def cmd_next(project_root):
