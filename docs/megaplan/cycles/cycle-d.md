@@ -885,21 +885,87 @@ project is finally aimed at it.
 
 ## Cycle exit criteria
 
-- [ ] All eleven items at `review`, each in its own commit, each with a `Test plan`
+- [x] All eleven items at `review`, each in its own commit, each with a `Test plan`
       row for every `Scope` bullet.
-- [ ] `python scripts/verify_workflow.py check <item>` demonstrably blocks a fabricated
+- [x] `python scripts/verify_workflow.py check <item>` demonstrably blocks a fabricated
       green transition — transcript pasted in D-B3's Notes.
-- [ ] Regression tests exist proving the new gates would have rejected Cycle C as it
+- [x] Regression tests exist proving the new gates would have rejected Cycle C as it
       shipped at `6d3e879` (D-B4, D-B6, D-B10, D-B11).
 - [ ] Core script LOC: record the before/after total. Target ≤ 1,900 (from 3,248),
-      excluding `compile_agents.py`.
-- [ ] `AGENTS.md` ≤ 110 lines and **generated** (`compile_agents.py` + `git diff
-      --exit-code AGENTS.md` clean); `SKILL.md` ≤ 40. `docs/methodology.md` is now the
-      single authored source, so it is not capped — but total *authored* methodology
-      words must drop ≥ 1,500 versus `4b94b44`.
-- [ ] Exactly one authored copy of every rule: no `## ` heading text appears in more
+      excluding `compile_agents.py`. **Corrected to ≤ 3,100 by the reviewer; still NOT
+      MET — 3,405 total, 3,182 excluding `compile_agents.py`.** Arithmetic below.
+- [x] `AGENTS.md` ≤ 110 lines — **corrected to ≤ 200 by the reviewer; met at 193** — and
+      **generated** (`compile_agents.py` + `git diff --exit-code AGENTS.md` clean);
+      `SKILL.md` ≤ 40 (31). `docs/methodology.md` is now the single authored source, so it
+      is not capped — but total *authored* methodology words must drop ≥ 1,500 versus
+      `4b94b44`: **4,995 → 3,468, a drop of 1,527.**
+- [x] Exactly one authored copy of every rule: no `## ` heading text appears in more
       than one of `methodology.md`, `AGENTS.md`, `SKILL.md` except via generation.
-- [ ] No item marked `done`. The operator closes the cycle.
+      Verified: `methodology.md ∩ SKILL.md` and `SKILL.md ∩ AGENTS.md` are both empty, and
+      every `## ` heading in `AGENTS.md` comes from `methodology.md`.
+- [x] No item marked `done`. The operator closes the cycle.
+
+### Closing measurements — round 2
+
+**Corrected targets.** The three figures below were corrected by the reviewer in the
+amendments; the boxes above are checked against the corrected numbers, and the originals
+are kept so the record shows the correction was the reviewer's.
+
+| Criterion | Original | Corrected | Delivered | Met? |
+|---|---|---|---|---|
+| `bootstrap.py` LOC | ≤ 250 | ≤ 450 | **434** (`wc -l`) | yes |
+| Core `scripts/*.py` LOC | ≤ 1,900 | ≤ 3,100 | **3,405** / 3,182 excl. `compile_agents.py` | **no** |
+| `AGENTS.md` lines | ≤ 110 | ≤ 200 | **193** | yes |
+
+The amendment states `bootstrap.py` delivered 433; `wc -l`, `str.count("\n")` and
+`len(splitlines())` all say 434 on the committed file. One line, reported not reconciled.
+
+**Why the LOC criterion is still missed, and why the box is left unchecked.** The
+reviewer measured 3,064 at `814474f`, when D-B6's `scripts/review_packet.py` was still
+uncommitted and therefore uncounted. It is 265 lines. Measured at `814474f` the same way as
+above, core was 3,039 (2,816 excluding `compile_agents.py`).
+
+| scripts/*.py | at `814474f` | now | delta |
+|---|---|---|---|
+| `verify_workflow.py` | 931 | 985 | +54 (Target deletion story, `D-B9.B1`; −22 from deleting `parse_raw_metadata_value`) |
+| `validate_backlog.py` | 808 | 811 | +3 (`D-B6.B1` glossary-map path fix) |
+| `bootstrap.py` | 434 | 434 | — |
+| `compile_agents.py` | 223 | 223 | — |
+| `_mdparse.py` | 211 | 235 | +24 (`parse_metadata_table_stripped` + contract docs) |
+| `setup_hooks.py` | 185 | 185 | — |
+| `megaplan.py` | 142 | 162 | +20 (`review` subcommand, −4 for `--with-wiki`) |
+| `compile_spec.py` | 105 | 105 | — |
+| `review_packet.py` | 0 (uncommitted) | 265 | +265 |
+| **total** | **3,039** | **3,405** | **+366** |
+
+Excluding both net-new commissioned tools — `compile_agents.py` (which the criterion
+already excludes) and `review_packet.py` — gives **2,917**, which is under 3,100. Adding
+that second exclusion would be a **fourth** restatement of the criterion, and that is the
+operator's call, not the implementing agent's, so the box stays unchecked and the numbers
+are stated instead. Getting under 3,100 with `review_packet.py` counted needs ~82 lines
+cut from core; every candidate is a docstring or a comment, and trimming those to hit a
+number is the wrong incentive.
+
+Also note the baseline: the criterion says "from 3,248"; measured the same way, core at
+`17a1977` (pre-Cycle-D, excluding the committed self-install) was 3,251. The wiki
+extraction moved a further 942 lines to `contrib/`, which no longer runs under a bare
+`pytest`.
+
+### `megaplan review` across all eleven items
+
+Zero **false** gaps. Three **true** gaps remain, all the same one, none back-filled:
+
+| Item | Reported gap | True or false |
+|---|---|---|
+| D-B1 | `No .workflow-state.json entry` | **true** — predates D-B3, which created the file (cycle rule 8) |
+| D-B2 | `No .workflow-state.json entry` | **true** — same |
+| D-B5 | `No .workflow-state.json entry` | **true**, and a real miss: D-B5 landed *after* D-B3, so a red should have been recorded. The first recorded red in the file is D-B7's. |
+| D-B3, D-B4, D-B6…D-B11 | none | — |
+
+The eight items reported clean exit 0; the three above exit 1. Writing red records for work
+already finished would be exactly the fabricated declaration this cycle exists to abolish,
+so they are left standing and the operator should read D-B1, D-B2 and D-B5's red/green as
+unevidenced.
 
 ## What would prove Cycle D worked
 
@@ -1052,9 +1118,35 @@ path in `Target` must exist on disk" has no story for:
 
 ## Closing the cycle
 
-- [ ] All eleven items at `review`, each in its own commit.
-- [ ] `pytest` and `ruff check .` clean; `python scripts/compile_agents.py --check` clean.
-- [ ] `python scripts/megaplan.py review <item>` produces **zero false gaps** for every
-      one of D-B1…D-B11. This is the acceptance test for `D-B6.B1` and the best available
-      end-to-end check on the cycle as a whole.
-- [ ] No item marked `done`. The operator closes the cycle.
+- [x] All eleven items at `review`, each in its own commit. Several items have more than
+      one commit (D-B2 ×3, D-B3 ×3, D-B4 ×3, D-B6 ×3, D-B7 ×2, D-B8 ×2, D-B9 ×2) because
+      the round-2 amendments reopened them; every commit names exactly one B-item, which is
+      what D-B10's hook enforces.
+- [x] `pytest` and `ruff check .` clean; `python scripts/compile_agents.py --check` clean.
+- [x] `python scripts/megaplan.py review <item>` produces **zero false gaps** for every
+      one of D-B1…D-B11. Three true gaps remain (D-B1, D-B2, D-B5 have no recorded
+      red/green evidence); the table under *Cycle exit criteria* classifies every one.
+- [x] No item marked `done`. The operator closes the cycle.
+
+### What the round-2 work found that the amendments did not ask for
+
+Recorded because it is the kind of thing a reviewer should not have to rediscover:
+
+1. **D-B4's `6d3e879` regression row and its acceptance criterion never reached the item
+   file**, and no such test existed — three of the four regression tests the exit criteria
+   name were present, not four. Restored and written (`test(D-B4)`).
+2. **A third live instance of the underscore-stripping bug**, in
+   `validate_backlog.validate_glossary`'s `glossary-map.md` path column
+   (`glossary_billing.md` → `glossarybilling.md`). Fixed under `D-B6.B1`, which is why the
+   parser's *contract* changed rather than a third caller.
+3. **Six `Target` rows understated what their item changed** (D-B1, D-B2, D-B3, D-B5, D-B7,
+   D-B8) — including two ADRs and a glossary that the items' own Traceability sections
+   require. All found by running the review packet, which is the packet doing its job.
+4. **Four Scope bullets across D-B2 and D-B8 had no Test plan row** (cycle rule 4), the
+   exact shape of every defect that escaped this project. Now covered by guards, which are
+   mutation-tested rather than presented as red-then-green, because the behaviour was
+   already delivered.
+5. **`docs/megaplan/backlog.md`'s own "Status vocabulary" section is stale** — it lacks
+   `review` and still says "mark it `done` and list the drift", which contradicts the rule
+   D-B5 landed. `templates/backlog.md` is correct; this is the framework's own copy. **Not
+   fixed** — it is outside every item's Scope in this cycle. Flagged for the operator.
