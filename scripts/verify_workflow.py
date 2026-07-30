@@ -610,6 +610,11 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
                         f"Gate FAIL: Unchecked Acceptance Criteria box: {line.strip()}"
                     )
 
+        # D-B9.B1: `document (post)` is the step where `docs/methodology.md` is
+        # actually edited, so the freshness gate has to run here too — not only
+        # at `document (pre)`, where nothing has been rewritten yet.
+        errors.extend(check_agents_freshness(repo_root))
+
         ingestion_errors = check_layer3_ingestion(repo_root, b_item_path)
         errors.extend(ingestion_errors)
         verifier_errors = check_layer2_verifier(repo_root)

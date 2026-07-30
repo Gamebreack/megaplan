@@ -29,23 +29,10 @@
     "verification": "tdd",
     "test_cmd": "pytest",
     "failing": [
-      "tests/test_bootstrap.py::test_bootstrapped_project_can_regenerate_its_own_agents_md",
-      "tests/test_compile_agents.py::test_agent_block_appears_verbatim_with_tables_and_fences",
-      "tests/test_compile_agents.py::test_banner_is_line_one",
-      "tests/test_compile_agents.py::test_human_block_is_absent_from_output",
-      "tests/test_compile_agents.py::test_output_is_deterministic",
-      "tests/test_compile_agents.py::test_two_markers_in_one_section_is_a_compile_error",
-      "tests/test_compile_agents.py::test_unmarked_content_is_a_compile_error_naming_the_heading",
-      "tests/test_install_docs.py::test_committed_agents_md_matches_generator_output",
-      "tests/test_install_docs.py::test_every_relative_link_resolves",
-      "tests/test_install_docs.py::test_methodology_carries_the_kiss_section_agent_marked",
-      "tests/test_install_docs.py::test_skill_md_is_at_most_40_lines",
-      "tests/test_verify_workflow.py::test_agents_freshness_is_wired_into_the_document_pre_gate",
-      "tests/test_verify_workflow.py::test_fresh_agents_md_passes_the_gate",
-      "tests/test_verify_workflow.py::test_stale_agents_md_blocks_with_regenerate_hint"
+      "tests/test_verify_workflow.py::test_stale_agents_md_blocks_document_post"
     ],
-    "sha": "8c4f3d56c281b170d13462b7dacf5c6c3ea59e8d",
-    "recorded_at_commit": "8c4f3d56c281b170d13462b7dacf5c6c3ea59e8d"
+    "sha": "6f844953ad43e3f3306f6928f87a296dae81ca00",
+    "recorded_at_commit": "6f844953ad43e3f3306f6928f87a296dae81ca00"
   },
   "D-B11": {
     "step": "red",

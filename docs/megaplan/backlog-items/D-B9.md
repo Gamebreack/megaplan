@@ -67,6 +67,12 @@ The two audiences genuinely differ, and the generator must respect the differenc
 - [x] **No drift test.** A generator makes drift impossible; a test that detects it is
       the weaker tool. Delete any drift-detection test rather than adding one.
 
+Amendment (round 2) — bug `D-B9.B1`:
+
+- [x] `check_agents_freshness` runs at `document (post)` as well as `document (pre)`.
+      `document (post)` is *defined* as "update all docs to reflect exactly what was
+      built" — the one step where `docs/methodology.md` actually gets edited.
+
 ## Non-goals
 
 - Rewriting methodology content. Marking and de-duplication only; content trimming
@@ -85,6 +91,8 @@ The two audiences genuinely differ, and the generator must respect the differenc
 | Unit | `tests/test_compile_agents.py` | The generated banner is line 1. |
 | Unit | `tests/test_verify_workflow.py` | `AGENTS.md` older than `methodology.md` blocks with the regenerate hint. |
 | Unit | `tests/test_verify_workflow.py` | Freshly generated `AGENTS.md` passes the gate. |
+| Unit | `tests/test_verify_workflow.py` | `AGENTS.md` older than `methodology.md` blocks `document (post)` → COMPLETE (`D-B9.B1`). |
+| Unit | `tests/test_verify_workflow.py` | The same item passes at `document (post)` after regeneration. |
 | Unit | `tests/test_install_docs.py` | Committed `AGENTS.md` matches `compile_agents.py` output exactly. |
 | Unit | `tests/test_install_docs.py` | `SKILL.md` ≤ 40 lines. |
 | Unit | `tests/test_install_docs.py` | `methodology.md` contains the K.I.S.S./anti-bloat section, and it is `<!-- agent -->`-marked. |
@@ -201,3 +209,42 @@ only, but it is the file the agent copy is now generated from).
 
 Ran under every gate landed so far. `document (pre)` → `red` was blocked until
 14 new tests were observed failing.
+
+### Bug `D-B9.B1` — the freshness gate was wired at the wrong step
+
+| Field | Value |
+|---|---|
+| Severity | high — it defeated this item's central mechanism at the one step that matters |
+| File | `scripts/verify_workflow.py` (`check_step_gate`) |
+| Symptom | With `docs/methodology.md` newer than `AGENTS.md`, a `document (post)` gate reported its other failures and staleness was **not** among them. |
+| Cause | `check_agents_freshness` was called only in the `document-pre` branch. But `document (post)` is *defined* as "update all docs to reflect exactly what was built" — it is the step where `docs/methodology.md` actually gets edited, so at `document (pre)` there is nothing stale to find yet. An agent could edit the methodology during `document (post)` and close the item with a stale, committed `AGENTS.md`. |
+| Fix | `check_agents_freshness(repo_root)` is now also called in the `document-post` branch. Reuses the same function — no second staleness check. |
+| Verification | `tests/test_verify_workflow.py::test_stale_agents_md_blocks_document_post` (observed failing before, passing after) and `::test_regenerated_agents_md_passes_document_post`. |
+| Status | review |
+
+Verified live on this repo, at `document (post)`:
+
+```
+$ touch docs/methodology.md
+$ python scripts/megaplan.py check docs/megaplan/backlog-items/D-B9.md
+GATE BLOCKED — Cannot advance from 'document (post)' to 'COMPLETE':
+  - AGENTS.md is stale — run python scripts/compile_agents.py
+exit=1
+
+$ python scripts/compile_agents.py
+Compiled 'docs/methodology.md' -> 'AGENTS.md'
+$ python scripts/megaplan.py check docs/megaplan/backlog-items/D-B9.md
+GATE PASSED — Safe to advance from 'document (post)' to 'COMPLETE'.
+exit=0
+```
+
+Red evidence, verbatim — one row failing before the one-line wiring change:
+
+```
+FAILED tests/test_verify_workflow.py::test_stale_agents_md_blocks_document_post
+1 failed, 163 passed, 1 skipped
+```
+
+The second row (`test_regenerated_agents_md_passes_document_post`) is the paired
+pass-case guard and was green on both sides; it is called out here rather than counted as
+red evidence.

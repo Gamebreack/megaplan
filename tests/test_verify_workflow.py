@@ -791,6 +791,62 @@ def test_fresh_agents_md_passes_the_gate(tmp_path):
     assert verify_workflow.check_agents_freshness(str(tmp_path)) == []
 
 
+def _document_post_fixture(tmp_path):
+    """A tree where `document (post)` → COMPLETE passes on everything but staleness."""
+    methodology, agents = _agents_freshness_fixture(tmp_path)
+    mp = tmp_path / "docs" / "megaplan"
+    items = mp / "backlog-items"
+    items.mkdir(parents=True)
+    (mp / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        "| 0-B1 | x | review | — | — | [0-B1](backlog-items/0-B1.md) |\n"
+    )
+    (mp / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+    item = items / "0-B1.md"
+    item.write_text(
+        "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        "| ID | 0-B1 |\n| Status | review |\n| Workflow Step | document-post |\n"
+        "| Target | `AGENTS.md` |\n\n"
+        "## Scope\n- [x] Task\n\n"
+        "## Verification & Acceptance Criteria\n- [x] Done\n"
+    )
+    return methodology, agents, item
+
+
+def test_stale_agents_md_blocks_document_post(tmp_path):
+    """Bug D-B9.B1: `document (post)` is where methodology.md actually gets edited.
+
+    The gate was wired only at `document (pre)`, so an agent could edit the
+    methodology during `document (post)` and close the item with a stale,
+    committed `AGENTS.md` — defeating D-B9 at the point it matters.
+    """
+    methodology, agents, item = _document_post_fixture(tmp_path)
+    os.utime(agents, (1_000_000, 1_000_000))
+    os.utime(methodology, (2_000_000, 2_000_000))
+
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", str(item), str(tmp_path)
+        )
+    assert any("AGENTS.md is stale" in e for e in errors), errors
+
+
+def test_regenerated_agents_md_passes_document_post(tmp_path):
+    """The same item passes once `AGENTS.md` is regenerated."""
+    methodology, agents, item = _document_post_fixture(tmp_path)
+    os.utime(methodology, (1_000_000, 1_000_000))
+    os.utime(agents, (2_000_000, 2_000_000))
+
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", str(item), str(tmp_path)
+        )
+    assert errors == [], errors
+
+
 def test_agents_freshness_is_wired_into_the_document_pre_gate(tmp_path):
     """The staleness check runs as part of `check` at document (pre)."""
     methodology, agents = _agents_freshness_fixture(tmp_path)
