@@ -4,14 +4,12 @@
     "verification": "tdd",
     "test_cmd": "pytest",
     "failing": [
-      "tests/test_bootstrap.py::test_with_wiki_flag_errors_with_contrib_pointer",
-      "tests/test_compile_spec.py::test_spec_contains_no_wiki_context_section",
-      "tests/test_install_docs.py::test_no_core_script_imports_contrib",
-      "tests/test_validate_backlog.py::test_item_without_wiki_impact_validates",
-      "tests/test_verify_workflow.py::test_document_post_no_wiki_present_and_no_advisories"
+      "tests/test_install_docs.py::test_contrib_readme_documents_its_opt_in_run",
+      "tests/test_install_docs.py::test_only_the_contrib_pointer_mentions_wiki_in_core",
+      "tests/test_install_docs.py::test_pyproject_testpaths_excludes_contrib"
     ],
-    "sha": "e3ffea8577e84c3a38145eb2eb95ba996d4865b9",
-    "recorded_at_commit": "e3ffea8577e84c3a38145eb2eb95ba996d4865b9"
+    "sha": "ef065977c9e34acc178e1acf0d955b989afa9de7",
+    "recorded_at_commit": "ef065977c9e34acc178e1acf0d955b989afa9de7"
   },
   "D-B8": {
     "step": "red",

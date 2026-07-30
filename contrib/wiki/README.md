@@ -49,7 +49,19 @@ artifact is the failure mode; a derived one is the thing that worked.
 | `templates/` | `templates/wiki/` |
 | `tests/` | `tests/test_ingest_wiki.py`, `tests/test_validate_wiki.py` |
 
-The add-on's own tests still run from the repo root (`pytest` collects `contrib/`),
-so the extracted code does not silently rot.
+## Running the add-on's tests
+
+The add-on is **opt-in**: a bare `pytest` at the repo root collects `tests/` only, so
+core megaplan is independently testable — that is the point of the extraction. To run
+this add-on's own tests, ask for it:
+
+```
+pytest contrib
+```
+
+**An unrun add-on rots.** That is exactly what killed the wiki the first time: it was
+waived in every cycle, so nothing ever exercised it and nobody noticed. If you adopt this
+code, put `pytest contrib` in your own CI, or accept that it will be stale by the time
+you need it.
 
 Superseded: `docs/megaplan/adr/ADR-001-wiki-advisories-are-non-blocking.md`.

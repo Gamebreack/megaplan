@@ -3,6 +3,7 @@
 Covers B4: pipe-args in the one-liner, harness compatibility table,
 self-test exit code, next-steps content, and marketplace install paths.
 """
+import re
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -339,3 +340,53 @@ def test_every_relative_link_resolves():
             if not resolved.exists():
                 broken.append(f"{doc.relative_to(REPO_ROOT)}: [{label}]({target})")
     assert not broken, f"broken relative links: {broken}"
+
+
+def test_only_the_contrib_pointer_mentions_wiki_in_core():
+    """D-B7's grep criterion.
+
+    `grep -rn wiki scripts/ templates/ AGENTS.md` must return only the pointer —
+    `bootstrap.py`'s `--with-wiki` rejection, which the item's own scope requires
+    it to keep so the flag errors instead of silently doing nothing.
+    """
+    hits = []
+    candidates = [
+        *sorted((REPO_ROOT / "scripts").rglob("*")),
+        *sorted((REPO_ROOT / "templates").rglob("*")),
+        AGENTS,
+    ]
+    for path in candidates:
+        if not path.is_file() or "__pycache__" in str(path):
+            continue
+        if (REPO_ROOT / "scripts" / "megaplan") in path.parents:
+            continue  # a local bootstrap install, untracked and gitignored
+        for lineno, line in enumerate(path.read_text(errors="ignore").splitlines(), 1):
+            if "wiki" in line.lower():
+                hits.append(f"{path.relative_to(REPO_ROOT)}:{lineno}: {line.strip()}")
+
+    unexpected = [h for h in hits if not h.startswith("scripts/bootstrap.py:")]
+    assert not unexpected, f"core still mentions the wiki outside the pointer: {unexpected}"
+    assert any("contrib/wiki/" in h for h in hits), (
+        "bootstrap.py must keep the --with-wiki rejection pointing at contrib/wiki/"
+    )
+
+
+def test_pyproject_testpaths_excludes_contrib():
+    """Core must be independently testable — that is the point of the extraction."""
+    content = (REPO_ROOT / "pyproject.toml").read_text()
+    testpaths = re.search(r"testpaths\s*=\s*\[([^\]]*)\]", content)
+    assert testpaths, "pyproject.toml must declare pytest testpaths"
+    assert "contrib" not in testpaths.group(1), (
+        f"contrib must not be collected by a bare pytest run: {testpaths.group(1)}"
+    )
+
+
+def test_contrib_readme_documents_its_opt_in_run():
+    """An unrun add-on rots — the README must say how to run it, and say that."""
+    content = (REPO_ROOT / "contrib" / "wiki" / "README.md").read_text()
+    assert "pytest contrib" in content, (
+        "contrib/wiki/README.md must document the opt-in run (`pytest contrib`)"
+    )
+    assert "rot" in content.lower(), (
+        "contrib/wiki/README.md must state that an unrun add-on rots"
+    )

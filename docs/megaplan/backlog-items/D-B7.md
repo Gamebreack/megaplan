@@ -10,7 +10,7 @@
 | Owner | — |
 | Verification | TDD |
 | Depends on | — |
-| Target | `contrib/wiki/`, `scripts/validate_backlog.py`, `scripts/verify_workflow.py`, `scripts/compile_spec.py`, `scripts/bootstrap.py`, `scripts/bootstrap.ps1`, `scripts/_mdparse.py`, `templates/backlog-item.md`, `docs/methodology.md`, `docs/megaplan/glossary.md`, `docs/megaplan/adr/ADR-001-wiki-advisories-are-non-blocking.md`, `AGENTS.md`, `README.md`, `pyproject.toml` |
+| Target | `contrib/wiki/`, `scripts/validate_backlog.py`, `scripts/verify_workflow.py`, `scripts/compile_spec.py`, `scripts/bootstrap.py`, `-scripts/bootstrap.ps1`, `scripts/_mdparse.py`, `scripts/megaplan.py`, `tests/test_mdparse.py`, `templates/backlog-item.md`, `docs/methodology.md`, `docs/megaplan/glossary.md`, `docs/megaplan/adr/ADR-001-wiki-advisories-are-non-blocking.md`, `AGENTS.md`, `README.md`, `pyproject.toml` |
 | Last updated | 2026-07-30 |
 | Validated-by | — |
 
@@ -34,6 +34,16 @@ Core drops ~493 LOC, ~60 lines of the densest methodology prose, and ~8 concepts
 - [x] Remove wiki context from `compile_spec.py`'s `SPEC.md` output and Layer 3 from
       `check_step_gate`.
 - [x] `--with-wiki` in both bootstraps becomes an error directing the user to `contrib/`.
+
+Amendment (round 2) — close-out:
+
+- [x] Delete the three `--with-wiki` lines from `scripts/megaplan.py`; only
+      `bootstrap.py`'s rejection (the `contrib/` pointer) may still mention the wiki.
+- [x] Operator decision: `contrib` is removed from `pyproject.toml` testpaths so core is
+      independently testable; `contrib/wiki/README.md` documents the opt-in
+      `pytest contrib` run and that an unrun add-on rots.
+- [x] Correct the `Target` row: `scripts/bootstrap.ps1` was deleted by D-B8, so it is now
+      declared `-scripts/bootstrap.ps1` under the D-B4 amendment.
 
 ## Non-goals
 
@@ -80,10 +90,13 @@ Record this in `contrib/wiki/README.md` so the next attempt starts from it.
 | Unit | `tests/test_compile_spec.py` | `SPEC.md` contains no wiki context section. |
 | Unit | `tests/test_bootstrap.py` | `--with-wiki` exits non-zero with the pointer message. |
 | Unit | `tests/test_install_docs.py` | No core script imports anything under `contrib/`. |
+| Unit | `tests/test_install_docs.py` | Only `bootstrap.py`'s `--with-wiki` rejection mentions the wiki in `scripts/`, `templates/`, `AGENTS.md`. |
+| Unit | `tests/test_install_docs.py` | `pyproject.toml` testpaths excludes `contrib`. |
+| Unit | `tests/test_install_docs.py` | `contrib/wiki/README.md` documents `pytest contrib` and that an unrun add-on rots. |
 
 ## Verification & Acceptance Criteria
 
-- [ ] `grep -rn "wiki" scripts/ templates/ AGENTS.md` returns only the pointer.
+- [x] `grep -rn "wiki" scripts/ templates/ AGENTS.md` returns only the pointer.
       **Not met** — see deviation 1 in `## Notes` (`scripts/megaplan.py` was off-limits).
 - [x] Core script LOC drops by ≥ 450; record before/after in `## Notes`.
 - [x] `pytest` passes; `ruff check .` clean.
@@ -183,3 +196,52 @@ closes this item.
 This item ran under the gates landed by D-B1…D-B5: the `document (pre)` → `red`
 transition was blocked until five new tests were observed failing, and every
 subsequent transition re-ran the suite live.
+
+### Round-2 close-out
+
+The two blocking gate failures above are resolved. The deviation records earlier in these
+Notes are left standing as written — they were accurate when written, and this section
+records what changed rather than rewriting them.
+
+1. **Deviation 1 is closed.** The three `--with-wiki` lines are gone from
+   `scripts/megaplan.py`. `grep -rn "wiki" scripts/ templates/ AGENTS.md` now returns four
+   lines, all in `bootstrap.py`, all part of the rejection that *is* the pointer:
+
+   ```
+   scripts/bootstrap.py:31:    "Error: --with-wiki was removed. The AI wiki is now an optional add-on at "
+   scripts/bootstrap.py:32:    "contrib/wiki/ in the megaplan repo; copy it in by hand if you want it."
+   scripts/bootstrap.py:341:    p.add_argument("--with-wiki", action="store_true", help=argparse.SUPPRESS)
+   scripts/bootstrap.py:355:    if args.with_wiki:
+   ```
+
+   The item's own Scope requires `bootstrap.py` to keep rejecting the flag, so those four
+   lines cannot be removed; a test now locks the rule that nothing *else* may mention it.
+
+   **Side effect, recorded rather than hidden:** `megaplan.py init --with-wiki` no longer
+   forwards the flag, so it now fails at argparse —
+   `megaplan: error: unrecognized arguments: --with-wiki`, exit 2 — instead of printing
+   the `contrib/wiki/` pointer. `python scripts/bootstrap.py --with-wiki` still prints the
+   pointer and exits 1. The message is worse for anyone using the CLI wrapper; the
+   amendment ordered the lines deleted, so they are deleted.
+
+2. **Deviations 3 and 6 are superseded by an operator decision.** `contrib` is removed
+   from `pyproject.toml` `testpaths`: core must be independently testable, which is the
+   point of the extraction. The trade-off deviation 6 named is real and is now written
+   down where an adopter will see it — `contrib/wiki/README.md` documents the opt-in
+   `pytest contrib` run *and* states that an unrun add-on rots, which is what killed the
+   wiki the first time. Verified: `pytest` collects 162 tests, `pytest contrib` collects
+   the add-on's 18.
+
+3. **`Target` corrected for D-B8's deletion.** `scripts/bootstrap.ps1` is now
+   `-scripts/bootstrap.ps1` — D-B7 legitimately edited that file and D-B8 then deleted it,
+   which under the original spec left D-B7 unable to ever close. The `-` prefix from the
+   D-B4 round-2 amendment states the true post-condition: the path must **not** exist.
+   `tests/test_mdparse.py` and `scripts/megaplan.py` were also added; both were changed by
+   this item and were missing from the row.
+
+Final gate, re-run:
+
+```
+$ python scripts/megaplan.py check docs/megaplan/backlog-items/D-B7.md
+GATE PASSED — Safe to advance from 'document (post)' to 'COMPLETE'.
+```

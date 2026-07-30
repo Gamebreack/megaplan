@@ -20,9 +20,6 @@ def main():
     # init
     init_parser = subparsers.add_parser("init", help="Initialize Megaplan in a project")
     init_parser.add_argument(
-        "--with-wiki", action="store_true", help="Include AI wiki templates"
-    )
-    init_parser.add_argument(
         "--force", action="store_true", help="Overwrite existing files"
     )
     init_parser.add_argument(
@@ -102,8 +99,6 @@ def main():
 
         target = args.project_dir or os.getcwd()
         argv = ["bootstrap.py", "--project-dir", target]
-        if args.with_wiki:
-            argv.append("--with-wiki")
         if args.force:
             argv.append("--force")
         if args.ref:
