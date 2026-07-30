@@ -1156,3 +1156,128 @@ Recorded because it is the kind of thing a reviewer should not have to rediscove
    `review` and still says "mark it `done` and list the drift", which contradicts the rule
    D-B5 landed. `templates/backlog.md` is correct; this is the framework's own copy. **Not
    fixed** — it is outside every item's Scope in this cycle. Flagged for the operator.
+
+---
+
+# D-B12: Close-out fixes and end-to-end smoke test
+
+**The last item of Cycle D.** Everything above is at `review`; this closes the gap between
+"the source tree passes its own tests" and "the installed product behaves as documented."
+
+| Field | Value |
+|-------|-------|
+| ID | D-B12 |
+| Status | pending |
+| Workflow Step | document (pre) |
+| Owner | — |
+| Verification | TDD |
+| Validated-by | — |
+| Depends on | D-B4, D-B5, D-B7, D-B9, D-B10, D-B11 |
+| Target | `scripts/megaplan.py`, `docs/megaplan/backlog.md`, `docs/megaplan/backlog-items/D-B5.md`, `tests/test_install_docs.py`, `tests/test_smoke_end_to_end.py` |
+| Last updated | 2026-07-30 |
+
+## Outcome
+
+The three known open defects are closed, and megaplan is verified **as a product** rather
+than as a source tree: a complete B-item is driven through the entire documented lifecycle
+inside a freshly bootstrapped project, with every gate observed both **blocking** when its
+condition is unmet and **passing** once it is genuinely met.
+
+Nothing in this project has tested the installed product through a full lifecycle. Unit
+tests cover the gates in isolation; the front door has only ever been checked as far as
+`selftest`.
+
+## Operator decisions recorded in this item
+
+1. **Cycle C is legacy.** `Validated-by: pre-D-B5 legacy` stands for `C-B1`…`C-B5` on the
+   same footing as `0-B*`, `A-B1` and `B-B*`. Those items are not being re-validated.
+2. **`D-B5.md`'s own `Validated-by` is invalid and must be cleared to `—`.** It was written
+   by an agent — which that item's own criterion forbids — and the item sits at `review`,
+   where the field must be empty. **Removing a false validation is authorized here;
+   writing one never is.**
+
+## Scope
+
+- [ ] `megaplan.py init --with-wiki` must print the `contrib/` pointer and exit non-zero,
+      matching `bootstrap.py --with-wiki`. It currently dies at argparse with
+      `error: unrecognized arguments: --with-wiki` and no direction, leaving D-B7's sixth
+      scope bullet ("becomes an error **directing the user to** `contrib/`") half-satisfied.
+- [ ] Bring `docs/megaplan/backlog.md`'s "Status vocabulary" and drift note in line with
+      `templates/backlog.md`: add `review`, and stop instructing the reader to mark drifted
+      work `done`.
+- [ ] Clear `Validated-by` to `—` in `docs/megaplan/backlog-items/D-B5.md`, per operator
+      decision 2 above. Record the authorization in that item's `## Notes`.
+- [ ] Record operator decision 1 in `D-B5.md`'s `## Notes` and check its backfill criterion
+      accordingly — **for the legacy items only, not for `D-B5` itself.**
+- [ ] Core `scripts/*.py` LOC: record the measured figure and the per-file arithmetic in
+      `## Notes`. **Do not restate the criterion a fourth time.** Leave the box unchecked;
+      the number is the operator's to set.
+- [ ] Deliver the end-to-end smoke test below.
+
+## The smoke test — the real deliverable
+
+Run in a scratch directory **outside this repo**. Script it so it can be re-run
+(`tests/test_smoke_end_to_end.py`, marked slow if needed), and paste the real transcripts
+into `## Notes`.
+
+- [ ] `git init` a fresh project and install megaplan from this working tree.
+- [ ] Verify the install: self-test passes; both hooks present; **every documented
+      subcommand and flag** of the CLI runs without a traceback.
+- [ ] Author a genuine small B-item in that project — a real function with real tests, not
+      a stub — and drive it through the complete documented lifecycle:
+      `document (pre) → red → green → blue → document (post) → review`.
+- [ ] Show each gate **blocking**. A gate that cannot be shown blocking has not been
+      tested. At minimum:
+      the red gate refuses to advance while the suite passes;
+      the green gate refuses while a recorded failing test still fails;
+      the claim gates refuse on an unchecked box and on a missing `Target` path;
+      the deletion-prefixed `Target` gate refuses while the path still exists;
+      the freshness gate refuses on a stale generated file;
+      the commit-msg hook refuses a bare message and a two-item commit;
+      `done` is refused without an operator-authored `Validated-by`.
+- [ ] Then show each of those gates **passing** once the condition is genuinely met.
+- [ ] Run the review packet on the finished item and confirm no false gaps.
+- [ ] **Friction log**: list every point where the repo's own documentation was ambiguous,
+      missing, or where you had to guess or read source to find out what was expected.
+      This is a required part of the deliverable, not an optional extra.
+
+## Non-goals
+
+- New features, or any change to gate semantics.
+- Fixing defects the smoke test uncovers. **Record them as bug items** (`<ID>.B<N>`) with a
+  reproduction, and leave them for the operator to schedule. Finding them is this item's
+  job; fixing them is not.
+- Re-validating or altering any legacy `Validated-by` value.
+
+## Test plan
+
+| Level | File | Intent |
+|-------|------|--------|
+| Unit | `tests/test_install_docs.py` | `megaplan.py init --with-wiki` exits non-zero and its output names `contrib/`. |
+| Unit | `tests/test_install_docs.py` | `docs/megaplan/backlog.md` lists `review` and no longer instructs marking drift `done`. |
+| Unit | `tests/test_validate_backlog.py` | `D-B5.md` at `review` with `Validated-by: —` validates. |
+| Integration | `tests/test_smoke_end_to_end.py` | Fresh install: self-test passes, both hooks present, every CLI subcommand runs traceback-free. |
+| Integration | `tests/test_smoke_end_to_end.py` | A full `document (pre) → … → review` lifecycle completes in the installed project. |
+| Integration | `tests/test_smoke_end_to_end.py` | Each listed gate blocks when its condition is unmet — one assertion per gate. |
+| Integration | `tests/test_smoke_end_to_end.py` | Each listed gate passes once the condition is met. |
+| Integration | `tests/test_smoke_end_to_end.py` | The review packet reports no false gaps on the finished item. |
+
+## Verification & Acceptance Criteria
+
+- [ ] Every gate in the blocking list has a pasted transcript showing it block, and one
+      showing it pass.
+- [ ] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
+- [ ] `megaplan.py review` reports no false gaps for D-B12.
+- [ ] The friction log is present and specific.
+- [ ] Any defect found is filed as a bug item with a reproduction, not fixed.
+- [ ] Status `review` in both `backlog.md` and this file, same commit.
+
+## Traceability
+
+- Pedigree: D-B7 (CLI pointer), D-B5 (`Validated-by`).
+- Deferred to Cycle E: **`D-B5.B2`** — the `Validated-by` gate cannot tell an
+  operator-written value from an agent-written one, so any string satisfies it. The fix is
+  to require that the value was introduced by a commit whose git author matches an operator
+  identity, and to reject a `Validated-by` change made in the same commit as source
+  changes. Both are checkable from the repo without cryptography. **This is a defect in the
+  reviewer's original D-B5 specification**, not in its implementation.

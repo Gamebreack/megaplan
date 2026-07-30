@@ -102,8 +102,10 @@ Gated by `python scripts/verify_workflow.py check <b_item> [--run-verifier]`.
   - Phase 1: Stop the bleeding (`D-B1` `os.path.isabs` fix, `D-B2` remove committed self-install).
   - Phase 2: Make the reliability layer measure the world (`D-B3` red/green evidence gates, `D-B4` claim gates, `D-B5` `review` status & `Validated-by` gate, `D-B6` `megaplan review` packet).
   - Phase 3: Subtraction (`D-B7` extract AI wiki, `D-B8` clone+copy bootstrap, `D-B9` collapse `SKILL.md`, `D-B10` one-commit-per-B-item hook, `D-B11` validate all trees).
+  - Phase 4: Close-out (`D-B12` — the three open defects, plus the first end-to-end smoke
+    test of the *installed* product through a full B-item lifecycle).
 - **Exit Criteria**:
-  - All eleven B-items (`D-B1`..`D-B11`) created, added to `backlog.md`, and advanced to `Status: review`.
+  - All twelve B-items (`D-B1`..`D-B12`) created, added to `backlog.md`, and advanced to `Status: review`.
   - Net reduction of ~1,400 LOC of unused complexity.
   - Red/green evidence gates enforced by live test suite observation.
   - One commit per B-item enforced by commit-msg hook.
