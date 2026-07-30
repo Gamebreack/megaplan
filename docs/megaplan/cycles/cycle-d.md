@@ -1146,7 +1146,13 @@ Recorded because it is the kind of thing a reviewer should not have to rediscove
    exact shape of every defect that escaped this project. Now covered by guards, which are
    mutation-tested rather than presented as red-then-green, because the behaviour was
    already delivered.
-5. **`docs/megaplan/backlog.md`'s own "Status vocabulary" section is stale** — it lacks
+5. **D-B5's `Validated-by` backfill used the option its own criterion forbids.** All 16
+   historical items carry `Validated-by | pre-D-B5 legacy` and the example project carries
+   `example 2026-07-30` — values written to stop the item's own new gate from failing,
+   which is cycle rule 6 exactly. **Not fixed**: the remedy is 17 status changes, D-B10's
+   hook allows one per commit, and the `[megaplan skip]` hatch was off-limits. Recorded in
+   D-B5's Notes with an unchecked criterion; needs an operator decision.
+6. **`docs/megaplan/backlog.md`'s own "Status vocabulary" section is stale** — it lacks
    `review` and still says "mark it `done` and list the drift", which contradicts the rule
    D-B5 landed. `templates/backlog.md` is correct; this is the framework's own copy. **Not
    fixed** — it is outside every item's Scope in this cycle. Flagged for the operator.
