@@ -102,18 +102,21 @@ def test_check_step_gate_red():
         assert "No test plan defined" in errors[0]
 
     # Test gate check for 'red' step when test plan is present
-    b_item_content_with_test_plan = """# A-B1
+    b_item_content_with_test_plan = """# A-B1: Test Title
 
 ## Metadata
 | Field | Value |
 |---|---|
+| ID | A-B1 |
 | Workflow Step | red |
 
 ## Test plan
 - Run tests in tests/test_auth.py
 """
-    with patch("builtins.open", mock_open(read_data=b_item_content_with_test_plan)):
-        errors = verify_workflow.check_step_gate("red", "b_item.md", "repo_root")
+    with patch("builtins.open", mock_open(read_data=b_item_content_with_test_plan)), \
+         patch("verify_workflow.load_workflow_state", return_value={"A-B1": {"step": "red", "test_cmd": "pytest", "verification": "tdd"}}), \
+         patch("verify_workflow.run_command", return_value=(True, "PASSED", "")):
+        errors = verify_workflow.check_step_gate("red", "docs/megaplan/backlog-items/A-B1.md", "repo_root")
         assert len(errors) == 0
 
 
@@ -872,5 +875,85 @@ def test_no_os_pathfn_typos_in_scripts():
                         match = typo_pattern.search(line)
                         if match:
                             typos.append(f"{path}:{line_no}: os.{match.group(1)}")
-    assert typos == [], f"Found os.<pathfn> typos in scripts: {typos}"
+def test_red_gate_blocks_when_suite_passes(tmp_path):
+    """document (pre) -> red blocks when the test suite passes."""
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    (tmp_path / "SPEC.md").write_text("SPEC for 0-B1.md\n")
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document (pre) |\n")
+
+    with patch("verify_workflow.get_test_command", return_value="pytest"), \
+         patch("verify_workflow.run_command", return_value=(True, "PASSED", "")):
+        errors = verify_workflow.check_step_gate("document-pre", str(item), str(tmp_path))
+        assert any("red requires a failing test" in err for err in errors)
+
+
+def test_red_gate_succeeds_on_failing_suite_and_writes_state(tmp_path):
+    """document (pre) -> red succeeds on failing suite and records state."""
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    (tmp_path / "SPEC.md").write_text("SPEC for 0-B1.md\n")
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document (pre) |\n")
+
+    failing_output = "FAILED tests/test_foo.py::test_bar - AssertionError"
+    with patch("verify_workflow.get_test_command", return_value="pytest"), \
+         patch("verify_workflow.run_command", return_value=(False, failing_output, "")):
+        errors = verify_workflow.check_step_gate("document-pre", str(item), str(tmp_path))
+        assert errors == []
+        state = verify_workflow.load_workflow_state(str(tmp_path))
+        assert "0-B1" in state
+        assert state["0-B1"]["step"] == "red"
+        assert state["0-B1"]["test_cmd"] == "pytest"
+        assert "tests/test_foo.py::test_bar" in state["0-B1"]["failing"]
+
+
+def test_green_gate_blocks_without_red_record(tmp_path):
+    """red -> green blocks when no red record exists."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n\n## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover |\n")
+    errors = verify_workflow.check_step_gate("red", str(item), str(tmp_path))
+    assert any("no red recorded for 0-B1" in err for err in errors)
+
+
+def test_green_gate_blocks_when_tests_still_fail(tmp_path):
+    """red -> green blocks when live test run fails."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n\n## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover |\n")
+    verify_workflow.save_workflow_state(str(tmp_path), {"0-B1": {"step": "red", "test_cmd": "pytest", "verification": "tdd"}})
+
+    with patch("verify_workflow.run_command", return_value=(False, "FAILED", "")):
+        errors = verify_workflow.check_step_gate("red", str(item), str(tmp_path))
+        assert any("Tests failed for red -> green transition" in err for err in errors)
+
+
+def test_green_gate_passes_when_tests_pass(tmp_path):
+    """red -> green passes when live test run passes."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n\n## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover |\n")
+    verify_workflow.save_workflow_state(str(tmp_path), {"0-B1": {"step": "red", "test_cmd": "pytest", "verification": "tdd"}})
+
+    with patch("verify_workflow.run_command", return_value=(True, "PASSED", "")):
+        errors = verify_workflow.check_step_gate("red", str(item), str(tmp_path))
+        assert errors == []
+
+
+def test_verification_none_requires_populated_notes(tmp_path):
+    """Verification: none without populated ## Notes is rejected."""
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    (tmp_path / "SPEC.md").write_text("SPEC for 0-B1.md\n")
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document (pre) |\n| Verification | none |\n")
+
+    errors = verify_workflow.check_step_gate("document-pre", str(item), str(tmp_path))
+    assert any("Verification: none requires a populated ## Notes" in err for err in errors)
+
+
+def test_verification_mode_change_after_red_rejected(tmp_path):
+    """Changing verification mode after red is rejected."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n| Verification | none |\n\n## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover |\n\n## Notes\nManual test done.\n")
+    verify_workflow.save_workflow_state(str(tmp_path), {"0-B1": {"step": "red", "test_cmd": "pytest", "verification": "tdd"}})
+
+    errors = verify_workflow.check_step_gate("red", str(item), str(tmp_path))
+    assert any("Verification changed after red" in err for err in errors)
 

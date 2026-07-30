@@ -40,12 +40,12 @@
 
 ## Verification & Acceptance Criteria
 
-- [ ] `python scripts/megaplan/verify_workflow.py check <this_file>` gate passes at each step transition
+- [ ] `python scripts/megaplan.py check <this_file>` gate passes at each step transition
 - [ ] Verification test suite passes (`<test command>`, e.g., `pytest`, `npm test`)
 - [ ] Linter / static analysis clean (`<lint command>`, e.g., `ruff check .`, `eslint .`)
 - [ ] Documentation updated (if applicable)
-- [ ] Status set to `done` in both `backlog.md` and this file (same commit)
-- [ ] `SPEC.md` compiled and current (`python scripts/megaplan/compile_spec.py <this_file>`)
+- [ ] Status set to `review` in both `backlog.md` and this file (same commit)
+- [ ] `SPEC.md` compiled and current (`python scripts/compile_spec.py <this_file>`)
 
 ## Traceability
 

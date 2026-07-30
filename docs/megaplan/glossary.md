@@ -30,3 +30,7 @@ words — no synonyms, no improvisation.
 | Authored decision | The half of Layer 3 ingestion that is agent-owned: which wiki pages to patch and what to write. | `manifest.items[id].pages` | Not a script's job — the agent owns the call. | Wiki |
 | Waived rate | The fraction of B-items in a cycle that set `Wiki-Impact: none`. | "3/12 (25%) waived" | Advisory-only, not a threshold. The methodology warns against treating the rate as a quality gate. | Wiki |
 | Freshness lag | The number of commits between `manifest.items[id].updated_at_commit` and HEAD. | "5 of 9 items > 3 commits behind" | Advisory — surfaces stale wiki ingestion, not blocks it. | Wiki |
+| Red | The workflow step requiring an observed failing test in the live test suite. | `Workflow Step: red` | Not a prose paragraph — red is proven by live test execution. | Framework |
+| Green | The workflow step requiring live verification that the observed failing test now passes. | `Workflow Step: green` | Not a declaration — green is proven by live test execution. | Framework |
+| World-gate | A gate that measures something real in the physical world or execution environment. | "Live test suite execution" | Unlike declaration-gates, world-gates cannot be satisfied by typing prose. | Framework |
+| Declaration-gate | A gate that reads a field the agent wrote about itself. | "Checking non-empty paragraph" | Weak gate — vulnerable to agent self-authorization without doing work. | Framework |

@@ -213,6 +213,8 @@ def test_main_workflow_step_mismatch():
     def custom_open(file, mode="r", *args, **kwargs):
         if "SPEC.md" in str(file):
             return mock_open(read_data="compiled from 0-B1.md").return_value
+        if "0-B1.md" in str(file):
+            return mock_open(read_data="# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document (pre) |\n").return_value
         return original_open(file, mode, *args, **kwargs)
 
     with patch("sys.argv", ["validate_backlog.py", "dummy_root"]):

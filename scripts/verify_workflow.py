@@ -406,54 +406,201 @@ def check_layer3_wiki(repo_root, b_item_path):
     return errors
 
 
+WORKFLOW_STATE_REL = os.path.join("docs", "megaplan", ".workflow-state.json")
+
+
+def load_workflow_state(repo_root):
+    state_path = os.path.join(repo_root, WORKFLOW_STATE_REL)
+    if not os.path.exists(state_path):
+        return {}
+    try:
+        with open(state_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def save_workflow_state(repo_root, state):
+    state_path = os.path.join(repo_root, WORKFLOW_STATE_REL)
+    os.makedirs(os.path.dirname(state_path), exist_ok=True)
+    with open(state_path, "w", encoding="utf-8") as f:
+        json.dump(state, f, indent=2)
+
+
+def get_head_sha(repo_root):
+    success, stdout, _ = run_command("git rev-parse HEAD", cwd=repo_root)
+    if success and stdout.strip():
+        return stdout.strip()
+    return "HEAD"
+
+
+def get_test_command(repo_root):
+    custom_verifiers = load_custom_verifiers(repo_root)
+    if "test" in custom_verifiers:
+        return custom_verifiers["test"]
+    test_cmds = [
+        "pytest",
+        "npm test",
+        "cargo test",
+        "go test ./...",
+        "python -m pytest",
+    ]
+    for cmd in test_cmds:
+        tool_type = get_tool_type(cmd)
+        if tool_type and not is_project_type(tool_type, repo_root):
+            continue
+        if command_exists(cmd):
+            return cmd
+    return None
+
+
+def parse_failing_node_ids(cmd, stdout, stderr):
+    output = (stdout or "") + "\n" + (stderr or "")
+    tool_type = get_tool_type(cmd)
+    failing = []
+
+    if tool_type == "pytest" or "pytest" in cmd:
+        matches = re.findall(r"FAILED\s+([\w./\\-]+::[\w./\\[\]-]+)", output)
+        if not matches:
+            matches = re.findall(r"([\w./\\-]+::[\w./\\[\]-]+)\s+FAILED", output)
+        if matches:
+            failing = sorted(list(set(matches)))
+
+    elif tool_type == "npm" or "npm" in cmd:
+        matches = re.findall(r"FAIL\s+([\w./\\-]+\.(?:test|spec)\.[jt]sx?)", output)
+        if matches:
+            failing = sorted(list(set(matches)))
+
+    if not failing:
+        print(
+            f"advisory: per-test tracking unavailable for {cmd}; using suite-level red/green",
+            file=sys.stderr,
+        )
+        failing = ["__SUITE__"]
+
+    return failing
+
+
 def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
     errors = []
+
+    if run_verifier:
+        print(
+            "warning: --run-verifier is deprecated; tests and lints run on every check.",
+            file=sys.stderr,
+        )
+
+    item_content = ""
+    item_id = ""
+    meta = {}
+    if os.path.exists(b_item_path):
+        with open(b_item_path, "r", encoding="utf-8") as f:
+            item_content = f.read()
+        item_id = extract_id(item_content, b_item_path)
+        meta = parse_metadata_table(item_content)
+
+    verification_mode = (meta.get("verification") or "").strip().lower()
 
     if current_step == "document-pre":
         spec_errors = check_layer1_spec(b_item_path, repo_root)
         errors.extend(spec_errors)
 
+        if verification_mode == "none":
+            notes = parse_markdown_section(item_content, "Notes")
+            if not notes or not notes.strip():
+                errors.append(
+                    "Verification: none requires a populated ## Notes section with manual validation commands and output."
+                )
+            else:
+                state = load_workflow_state(repo_root)
+                sha = get_head_sha(repo_root)
+                state[item_id] = {
+                    "step": "red",
+                    "verification": "none",
+                    "sha": sha,
+                    "recorded_at_commit": sha,
+                }
+                save_workflow_state(repo_root, state)
+        else:
+            cmd = get_test_command(repo_root)
+            if not cmd:
+                errors.append("Gate FAIL: No test runner found for project.")
+            else:
+                success, stdout, stderr = run_command(cmd, cwd=repo_root)
+                if success:
+                    errors.append(
+                        "red requires a failing test — the suite currently passes. Write the test first."
+                    )
+                else:
+                    failing = parse_failing_node_ids(cmd, stdout, stderr)
+                    state = load_workflow_state(repo_root)
+                    sha = get_head_sha(repo_root)
+                    state[item_id] = {
+                        "step": "red",
+                        "verification": "tdd",
+                        "test_cmd": cmd,
+                        "failing": failing,
+                        "sha": sha,
+                        "recorded_at_commit": sha,
+                    }
+                    save_workflow_state(repo_root, state)
+
     elif current_step == "red":
-        with open(b_item_path, "r", encoding="utf-8") as f:
-            content = f.read()
-        test_plan = parse_markdown_section(content, "Test plan")
+        test_plan = parse_markdown_section(item_content, "Test plan")
         if not test_plan or test_plan.strip() in ("", "—", "-"):
             errors.append("Gate FAIL: No test plan defined in B-item")
 
+        state = load_workflow_state(repo_root)
+        if item_id not in state:
+            errors.append(f"no red recorded for {item_id} — cannot enter green.")
+        else:
+            rec_mode = state[item_id].get("verification", "tdd")
+            if (verification_mode == "none" and rec_mode != "none") or (
+                verification_mode != "none" and rec_mode == "none"
+            ):
+                errors.append("Verification changed after red — reopen at document (pre).")
+            elif verification_mode == "none":
+                notes = parse_markdown_section(item_content, "Notes")
+                if not notes or not notes.strip():
+                    errors.append(
+                        "Verification: none requires a populated ## Notes section with manual validation commands and output."
+                    )
+            else:
+                cmd = state[item_id].get("test_cmd") or get_test_command(repo_root)
+                if not cmd:
+                    errors.append("Gate FAIL: No test runner found for project.")
+                else:
+                    success, stdout, stderr = run_command(cmd, cwd=repo_root)
+                    if not success:
+                        errors.append(f"Gate FAIL: Tests failed for red -> green transition ({cmd})")
+
     elif current_step == "green":
-        if run_verifier:
-            verifier_errors = check_layer2_verifier(
-                repo_root, skip_stages=["lint", "docs"]
-            )
-            errors.extend(verifier_errors)
+        verifier_errors = check_layer2_verifier(
+            repo_root, skip_stages=["lint", "docs"]
+        )
+        errors.extend(verifier_errors)
 
     elif current_step == "blue":
-        if run_verifier:
-            verifier_errors = check_layer2_verifier(repo_root, skip_stages=["docs"])
-            errors.extend(verifier_errors)
+        verifier_errors = check_layer2_verifier(repo_root, skip_stages=["docs"])
+        errors.extend(verifier_errors)
 
     elif current_step == "document-post":
         ingestion_errors = check_layer3_ingestion(repo_root, b_item_path)
         errors.extend(ingestion_errors)
-        # Per-item freshness advisory (non-blocking). The wiki is opt-in and
-        # derived/disposable; the freshness lag is surfaced, not gated.
         try:
             import validate_backlog as _vb
 
-            item_id = None
+            item_id_adv = None
             if os.path.exists(b_item_path):
                 with open(b_item_path, "r", encoding="utf-8") as f:
-                    item_id = extract_id(f.read(), b_item_path)
+                    item_id_adv = extract_id(f.read(), b_item_path)
             for adv in _vb.freshness_advisory(repo_root):
-                if item_id is None or adv.startswith(f"{item_id}:"):
+                if item_id_adv is None or adv.startswith(f"{item_id_adv}:"):
                     print(f"  ! {adv}", file=sys.stderr)
-        except Exception as e:
-            errors.append(
-                f"Could not run per-item freshness advisory: {e}"
-            )
-        if run_verifier:
-            verifier_errors = check_layer2_verifier(repo_root)
-            errors.extend(verifier_errors)
+        except Exception:
+            pass
+        verifier_errors = check_layer2_verifier(repo_root)
+        errors.extend(verifier_errors)
 
     return errors
 

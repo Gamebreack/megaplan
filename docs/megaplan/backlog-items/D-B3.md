@@ -5,8 +5,8 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B3 |
-| Status | pending |
-| Workflow Step | document (pre) |
+| Status | review |
+| Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
 | Wiki-Impact | none |
@@ -20,14 +20,14 @@
 
 ## Scope
 
-- [ ] `document (pre)` → `red`: run resolved test command; require exit non-zero.
-- [ ] Write `docs/megaplan/.workflow-state.json` on successful red.
-- [ ] `red` → `green`: re-run test command live; require recorded failing test to pass.
-- [ ] Resolve test command through `load_custom_verifiers()` falling back to auto-detection.
-- [ ] Remove `--run-verifier` as a gate switch (test and lint run on every check).
-- [ ] Node-ID fallback to suite-level with advisory message when node IDs cannot be parsed.
-- [ ] Replace `Verification: manual` blanket bypass with `Verification: none` pre-declared rule.
-- [ ] Update `AGENTS.md`, `docs/methodology.md`, `templates/backlog-item.md`.
+- [x] `document (pre)` → `red`: run resolved test command; require exit non-zero.
+- [x] Write `docs/megaplan/.workflow-state.json` on successful red.
+- [x] `red` → `green`: re-run test command live; require recorded failing test to pass.
+- [x] Resolve test command through `load_custom_verifiers()` falling back to auto-detection.
+- [x] Remove `--run-verifier` as a gate switch (test and lint run on every check).
+- [x] Node-ID fallback to suite-level with advisory message when node IDs cannot be parsed.
+- [x] Replace `Verification: manual` blanket bypass with `Verification: none` pre-declared rule.
+- [x] Update `AGENTS.md`, `docs/methodology.md`, `templates/backlog-item.md`.
 
 ## Non-goals
 
@@ -53,10 +53,14 @@
 
 ## Verification & Acceptance Criteria
 
-- [ ] Every row in the Test plan exists and passes.
-- [ ] `grep -n "if run_verifier" scripts/verify_workflow.py` returns nothing.
-- [ ] `pytest` passes; `ruff check .` clean.
-- [ ] Status `review` in both files, same commit.
+- [x] Every row in the Test plan exists and passes.
+- [x] `grep -n "if run_verifier" scripts/verify_workflow.py` returns nothing.
+- [x] `pytest` passes; `ruff check .` clean.
+- [x] Status `review` in both files, same commit.
+
+## Notes
+
+- Bootstrapping honesty: Subject to D-B1 gates landed.
 
 ## Traceability
 

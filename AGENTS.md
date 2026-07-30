@@ -79,18 +79,18 @@ document (pre) → red → green → blue → document (post) → COMPLETE
 | Step | What happens |
 |------|--------------|
 | **document (pre)** | Update docs (glossary, ADRs). No code until intent is documented. |
-| **red** | Write failing tests. Tests must fail. |
-| **green** | Write minimum production code to pass tests. |
-| **blue** | Refactor without adding features. |
-| **document (post)** | Update docs; ingest the AI wiki (`ingest_wiki.py` + patch affected pages) if `docs/megaplan/wiki/` exists. |
-| **COMPLETE** | Mark done in both `backlog.md` and detail file (same commit). |
+| **red** | Write failing tests. Tests must fail live when observed by `megaplan.py check`. |
+| **green** | Write minimum production code to pass tests. Tests are verified live. |
+| **blue** | Refactor without adding features. Tests continue to pass. |
+| **document (post)** | Update docs; verify completion criteria. |
+| **COMPLETE** | Set status to `review` (or `done` upon human operator validation). |
 
 **Never close an item without updating both status locations.**
 
 ### Security & Exceptions
 
 * **Sandbox Rule:** All execution/verification commands MUST run inside an isolated sandbox environment to prevent host system damage.
-* **Configuration/Scaffolding Exception:** Items specifying `Verification: manual` or `Verification: CI` in their metadata can bypass the strict Red/Green workflow in favor of execution validation (running logs/verification commands to confirm success).
+* **Non-TDD Exception:** Items specifying `Verification: none` in metadata during `document (pre)` bypass red/green test execution. `Verification: none` requires documented manual validation commands and output in `## Notes`.
 
 ## Status vocabulary
 
@@ -98,12 +98,11 @@ document (pre) → red → green → blue → document (post) → COMPLETE
 |--------|---------|
 | `pending` | Defined, not started |
 | `in-progress` | Actively being worked on |
-| `done` | Delivered; code and docs in place |
+| `review` | Agent completed work; awaiting operator validation |
+| `done` | Delivered and accepted by human operator |
 | `superseded` | Was delivered but later replaced |
 
-*Note: Projects can extend this vocabulary with additional statuses if needed (e.g. `ready`, `blocked`, `external`).*
-
-**Drift:** When an item is `done` but has known issues, document the drift in the item's Notes section. Don't leave it `in-progress` — mark it `done` and list the drift explicitly.
+**Drift:** When an item is `review` or `done` but has known issues, document the drift in the item's Notes section.
 
 **Every status transition updates both `backlog.md` AND the detail file in the same commit.**
 
@@ -135,15 +134,15 @@ docs/megaplan/
 ## Verification gates (mandatory)
 
 Before advancing a workflow step, run the gate script:
-  `python scripts/megaplan/megaplan.py check <b_item_path> [--run-verifier]`
+  `python scripts/megaplan.py check <b_item_path>`
 
 | Gate | Transition | Checks |
 |------|------------|--------|
-| Layer 1 | doc → red | SPEC.md compiled and current (`compile_spec.py`) |
-| Layer 1 | red → green | Test plan populated in B-item |
-| Layer 2 | green → blue | Tests pass (`--run-verifier`) |
-| Layer 2 | blue → doc | Tests + lint pass (`--run-verifier`) |
-| Layer 3 | doc → COMPLETE | Backlog + glossary dual-updated; AI wiki ingested (opt-in, if `wiki/` exists) |
+| Layer 1 | doc → red | SPEC.md compiled and current; live suite observed failing |
+| Layer 1 | red → green | Test plan populated; live suite observed passing recorded failing test |
+| Layer 2 | green → blue | Tests pass |
+| Layer 2 | blue → doc | Tests + lint pass |
+| Layer 3 | doc → COMPLETE | Backlog + glossary dual-updated; scope checkboxes verified |
 
 Install pre-commit hooks: `python scripts/megaplan/setup_hooks.py`
 See `docs/methodology.md` for the full 3-Layer reference (incl. the AI wiki:

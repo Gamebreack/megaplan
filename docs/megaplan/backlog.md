@@ -39,7 +39,7 @@ Notes section. Don't leave it `in-progress` — mark it `done` and list the drif
 | C-B5 | Dedicated unit test suite expansion | done | — | C-B1, C-B3 | [C-B5](backlog-items/C-B5.md) |
 | D-B1 | `os.path.isabs` fix and `check --project-dir` coverage | review | — | — | [D-B1](backlog-items/D-B1.md) |
 | D-B2 | Remove the committed self-install; framework repo explicitly exempt | review | — | — | [D-B2](backlog-items/D-B2.md) |
-| D-B3 | Red/green evidence gates; verifier always on | pending | — | D-B1 | [D-B3](backlog-items/D-B3.md) |
+| D-B3 | Red/green evidence gates; verifier always on | review | — | D-B1 | [D-B3](backlog-items/D-B3.md) |
 | D-B4 | Claim gates — checkboxes and `Target` paths | pending | — | D-B1 | [D-B4](backlog-items/D-B4.md) |
 | D-B5 | `review` status and the `Validated-by` gate | pending | — | D-B4 | [D-B5](backlog-items/D-B5.md) |
 | D-B6 | `megaplan review` — the operator's review packet | pending | — | D-B3, D-B5 | [D-B6](backlog-items/D-B6.md) |
