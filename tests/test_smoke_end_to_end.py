@@ -26,6 +26,7 @@ CLI = os.path.join("scripts", "megaplan", "megaplan.py")
 COMPILE_SPEC = os.path.join("scripts", "megaplan", "compile_spec.py")
 COMPILE_AGENTS = os.path.join("scripts", "megaplan", "compile_agents.py")
 ITEM = os.path.join("docs", "megaplan", "backlog-items", "0-B1.md")
+SECOND_ITEM = os.path.join("docs", "megaplan", "backlog-items", "0-B2.md")
 METHODOLOGY = os.path.join("docs", "megaplan", "methodology.md")
 
 # --------------------------------------------------------------------------- #
@@ -274,21 +275,38 @@ class Smoke:
         return "\n".join(chunks)
 
 
+BACKLOG = os.path.join("docs", "megaplan", "backlog.md")
+GLOSSARY = os.path.join("docs", "megaplan", "glossary.md")
+STATE = os.path.join("docs", "megaplan", ".workflow-state.json")
+
+
 def _add_index_row(smoke, row):
-    text = smoke.read(os.path.join("docs", "megaplan", "backlog.md"))
+    text = smoke.read(BACKLOG)
     assert text.rstrip().endswith("|"), "backlog index header not found"
-    smoke.write(
-        os.path.join("docs", "megaplan", "backlog.md"), text.rstrip() + "\n" + row + "\n"
-    )
+    smoke.write(BACKLOG, text.rstrip() + "\n" + row + "\n")
 
 
 def _set_step(smoke, step):
-    """Advance the item's `Workflow Step` and recompile SPEC.md, as the docs say."""
-    text = smoke.read(ITEM)
-    current = [
-        line for line in text.splitlines() if line.startswith("| Workflow Step |")
-    ][0]
+    """Move the item's `Workflow Step` to `step`.
+
+    Every caller recompiles `SPEC.md` afterwards, which is what the installed
+    `AGENTS.md` requires after any edit to a B-item.
+    """
+    current = next(
+        line
+        for line in smoke.read(ITEM).splitlines()
+        if line.startswith("| Workflow Step |")
+    )
     smoke.edit(ITEM, current, f"| Workflow Step | {step} |")
+
+
+def _set_index_status(smoke, old, new):
+    """Move 0-B1's status in the backlog index — the other half of dual-update."""
+    smoke.edit(
+        BACKLOG,
+        f"| 0-B1 | Celsius to Fahrenheit conversion | {old} |",
+        f"| 0-B1 | Celsius to Fahrenheit conversion | {new} |",
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -381,7 +399,7 @@ def smoke(tmp_path_factory):
         "| 0-B1 | Celsius to Fahrenheit conversion | in-progress | — | — | "
         "[0-B1](backlog-items/0-B1.md) |",
     )
-    s.edit(os.path.join("docs", "megaplan", "glossary.md"), "| | | | |", GLOSSARY_TERM)
+    s.edit(GLOSSARY, "| | | | |", GLOSSARY_TERM)
     s.compile_spec("compile-spec-pre")
 
     # The CLI's remaining surface, now that an item exists.
@@ -471,12 +489,8 @@ def smoke(tmp_path_factory):
     # Two status changes in one commit.
     _set_step(s, "complete")
     s.edit(ITEM, "| Status | in-progress |", "| Status | review |")
-    s.edit(
-        os.path.join("docs", "megaplan", "backlog.md"),
-        "| 0-B1 | Celsius to Fahrenheit conversion | in-progress |",
-        "| 0-B1 | Celsius to Fahrenheit conversion | review |",
-    )
-    s.write(os.path.join("docs", "megaplan", "backlog-items", "0-B2.md"), SECOND_ITEM_MD)
+    _set_index_status(s, "in-progress", "review")
+    s.write(SECOND_ITEM, SECOND_ITEM_MD)
     _add_index_row(
         s,
         "| 0-B2 | Fahrenheit to Celsius conversion | superseded | — | — | "
@@ -490,27 +504,19 @@ def smoke(tmp_path_factory):
     s.git("unstage", "reset", "--quiet")
     s.edit(ITEM, "| Status | review |", "| Status | in-progress |")
     s.edit(ITEM, "| Workflow Step | complete |", "| Workflow Step | document (post) |")
-    s.edit(
-        os.path.join("docs", "megaplan", "backlog.md"),
-        "| 0-B1 | Celsius to Fahrenheit conversion | review |",
-        "| 0-B1 | Celsius to Fahrenheit conversion | in-progress |",
-    )
+    _set_index_status(s, "review", "in-progress")
     s.compile_spec("compile-spec-split")
     s.git(
         "stage-second-item",
         "add",
-        os.path.join("docs", "megaplan", "backlog-items", "0-B2.md"),
-        os.path.join("docs", "megaplan", "backlog.md"),
+        SECOND_ITEM,
+        BACKLOG,
     )
     s.commit("commit-second-item", "docs(0-B2): record it as superseded")
 
     _set_step(s, "complete")
     s.edit(ITEM, "| Status | in-progress |", "| Status | review |")
-    s.edit(
-        os.path.join("docs", "megaplan", "backlog.md"),
-        "| 0-B1 | Celsius to Fahrenheit conversion | in-progress |",
-        "| 0-B1 | Celsius to Fahrenheit conversion | review |",
-    )
+    _set_index_status(s, "in-progress", "review")
     s.compile_spec("compile-spec-final")
     s.git("stage-final", "add", "-A")
     s.commit("commit-final", "feat(0-B1): close at review")
@@ -533,11 +539,7 @@ def smoke(tmp_path_factory):
 
     # ---- 12. `done` is the operator's word ------------------------------
     s.edit(ITEM, "| Status | review |", "| Status | done |")
-    s.edit(
-        os.path.join("docs", "megaplan", "backlog.md"),
-        "| 0-B1 | Celsius to Fahrenheit conversion | review |",
-        "| 0-B1 | Celsius to Fahrenheit conversion | done |",
-    )
+    _set_index_status(s, "review", "done")
     s.cli("done-without-validated-by", "status", ".")
     s.edit(ITEM, "| Validated-by | — |", "| Validated-by | Smoke Operator 2026-07-30 |")
     s.cli("done-with-validated-by", "status", ".")
@@ -545,11 +547,7 @@ def smoke(tmp_path_factory):
     # Hand the item back at `review`: an agent may not leave `done` behind.
     s.edit(ITEM, "| Status | done |", "| Status | review |")
     s.edit(ITEM, "| Validated-by | Smoke Operator 2026-07-30 |", "| Validated-by | — |")
-    s.edit(
-        os.path.join("docs", "megaplan", "backlog.md"),
-        "| 0-B1 | Celsius to Fahrenheit conversion | done |",
-        "| 0-B1 | Celsius to Fahrenheit conversion | review |",
-    )
+    _set_index_status(s, "done", "review")
 
     dump = os.environ.get("MEGAPLAN_SMOKE_TRANSCRIPT")
     if dump:
@@ -700,9 +698,7 @@ def test_gate_passes_once_its_condition_is_met(smoke, label):
 
 
 def test_red_evidence_records_the_real_failing_node_ids(smoke):
-    state = json.loads(
-        smoke.read(os.path.join("docs", "megaplan", ".workflow-state.json"))
-    )
+    state = json.loads(smoke.read(STATE))
     assert "0-B1" in state, state
     failing = state["0-B1"]["failing"]
     assert any("test_temperature.py::" in node for node in failing), failing
