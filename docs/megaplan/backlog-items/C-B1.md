@@ -13,6 +13,7 @@
 | Depends on | — |
 | Target | `scripts/bootstrap.py`, `scripts/bootstrap.ps1`, `scripts/verify_workflow.py`, `scripts/validate_backlog.py`, `scripts/compile_spec.py` |
 | Last updated | 2026-07-30 |
+| Validated-by | pre-D-B5 legacy |
 
 ## Outcome
 

@@ -13,6 +13,7 @@
 | Depends on | C-B1 |
 | Target | `templates/backlog-item.md`, `AGENTS.md`, `skills/megaplan/SKILL.md`, `scripts/bootstrap.py` |
 | Last updated | 2026-07-30 |
+| Validated-by | pre-D-B5 legacy |
 
 ## Outcome
 

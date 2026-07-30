@@ -196,7 +196,11 @@ def test_main_duplicate_id_detection():
                                 "validate_backlog.parse_detail_status",
                                 return_value="done",
                             ):
-                                validate_backlog.main()
+                                with patch(
+                                    "validate_backlog.parse_detail_metadata",
+                                    return_value={"validated-by": "test 2026-07-30"},
+                                ):
+                                    validate_backlog.main()
                         assert excinfo.value.code == 1
 
 
@@ -264,6 +268,7 @@ def _b_item_md(item_id, wiki_impact="—"):
         f"| ID | {item_id} |\n"
         "| Status | done |\n"
         f"| Wiki-Impact | {wiki_impact} |\n"
+        "| Validated-by | test 2026-07-30 |\n"
     )
 
 
@@ -465,3 +470,118 @@ def test_example_project_backlog_valid():
             validate_backlog.main()
         except SystemExit as e:
             assert e.code == 0, f"Expected exit code 0, got {e.code}"
+
+
+# --------------------------------------------------------------------------- #
+# D-B5: review status and Validated-by gate
+# --------------------------------------------------------------------------- #
+
+
+def test_done_without_validated_by_is_error(tmp_path):
+    """done + empty Validated-by is an error."""
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+
+    (backlog_dir / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        "| 0-B1 | x | done | — | — | [0-B1](backlog-items/0-B1.md) |\n"
+    )
+    (items_dir / "0-B1.md").write_text(
+        "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        "| ID | 0-B1 |\n| Status | done |\n| Workflow Step | complete |\n"
+        "| Validated-by | — |\n"
+    )
+    (backlog_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+
+    with patch("sys.argv", ["validate_backlog.py", str(tmp_path)]):
+        with pytest.raises(SystemExit) as exc:
+            validate_backlog.main()
+        assert exc.value.code == 1
+
+
+def test_done_with_validated_by_passes(tmp_path):
+    """done + populated Validated-by passes."""
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+
+    (backlog_dir / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        "| 0-B1 | x | done | — | — | [0-B1](backlog-items/0-B1.md) |\n"
+    )
+    (items_dir / "0-B1.md").write_text(
+        "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        "| ID | 0-B1 |\n| Status | done |\n| Workflow Step | complete |\n"
+        "| Validated-by | lesk 2026-07-30 |\n"
+    )
+    (backlog_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+
+    with patch("sys.argv", ["validate_backlog.py", str(tmp_path)]):
+        try:
+            validate_backlog.main()
+        except SystemExit as e:
+            assert e.code == 0, f"Expected exit code 0, got {e.code}"
+
+
+def test_review_is_accepted(tmp_path):
+    """review is accepted everywhere in-progress is."""
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+
+    (backlog_dir / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        "| 0-B1 | x | review | — | — | [0-B1](backlog-items/0-B1.md) |\n"
+    )
+    (items_dir / "0-B1.md").write_text(
+        "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        "| ID | 0-B1 |\n| Status | review |\n| Workflow Step | complete |\n"
+    )
+    (backlog_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+
+    with patch("sys.argv", ["validate_backlog.py", str(tmp_path)]):
+        try:
+            validate_backlog.main()
+        except SystemExit as e:
+            assert e.code == 0, f"Expected exit code 0, got {e.code}"
+
+
+def test_retired_statuses_rejected(tmp_path):
+    """Retired statuses (ready/blocked/external) are rejected."""
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+    (backlog_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+
+    for status in ("ready", "blocked", "external"):
+        (backlog_dir / "backlog.md").write_text(
+            "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+            "|----|-------|--------|-------|------------|--------|\n"
+            f"| 0-B1 | x | {status} | — | — | [0-B1](backlog-items/0-B1.md) |\n"
+        )
+        (items_dir / "0-B1.md").write_text(
+            "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+            f"| ID | 0-B1 |\n| Status | {status} |\n| Workflow Step | document (pre) |\n"
+        )
+
+        with patch("sys.argv", ["validate_backlog.py", str(tmp_path)]):
+            with pytest.raises(SystemExit) as exc:
+                validate_backlog.main()
+            assert exc.value.code == 1, f"'{status}' should be rejected"
+

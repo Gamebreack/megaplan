@@ -13,6 +13,7 @@
 | Depends on | B-B3 |
 | Target | `README.md`, `AGENTS.md`, `skills/megaplan/SKILL.md`, `scripts/bootstrap.py`, `docs/methodology.md`, `templates/backlog.md` |
 | Last updated | 2026-07-21 |
+| Validated-by | pre-D-B5 legacy |
 
 ## Outcome
 

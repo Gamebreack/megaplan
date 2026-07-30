@@ -13,6 +13,7 @@
 | Depends on | C-B1, C-B3 |
 | Target | `tests/test_compile_spec.py`, `tests/test_validate_wiki.py`, `tests/test_mdparse.py` |
 | Last updated | 2026-07-30 |
+| Validated-by | pre-D-B5 legacy |
 
 ## Outcome
 

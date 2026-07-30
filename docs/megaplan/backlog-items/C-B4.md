@@ -13,6 +13,7 @@
 | Depends on | C-B2, C-B3 |
 | Target | `examples/simple-todo-api` |
 | Last updated | 2026-07-30 |
+| Validated-by | pre-D-B5 legacy |
 
 ## Outcome
 

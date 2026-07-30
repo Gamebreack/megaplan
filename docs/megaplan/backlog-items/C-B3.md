@@ -13,6 +13,7 @@
 | Depends on | C-B1 |
 | Target | `scripts/megaplan.py`, `scripts/verify_workflow.py` |
 | Last updated | 2026-07-30 |
+| Validated-by | pre-D-B5 legacy |
 
 ## Outcome
 

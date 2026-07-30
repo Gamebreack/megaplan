@@ -13,6 +13,7 @@
 | Depends on | — |
 | Target | `scripts/bootstrap.py`, `scripts/setup_hooks.py`, `scripts/verify_workflow.py`, `tests/test_bootstrap.py`, `tests/test_verify_workflow.py`, `README.md`, `AGENTS.md`, `skills/megaplan/SKILL.md`, `docs/methodology.md` |
 | Last updated | 2026-07-21 |
+| Validated-by | pre-D-B5 legacy |
 
 ## Outcome
 

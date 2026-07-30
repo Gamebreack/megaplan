@@ -374,11 +374,8 @@ def main():
     }
     ALLOWED_STATUSES = {
         "pending",
-        "ready",
         "in-progress",
         "review",
-        "blocked",
-        "external",
         "done",
         "superseded",
     }
@@ -429,6 +426,16 @@ def main():
         if index_status != detail_status:
             errors.append(
                 f"Status mismatch for {item_id}: index has '{index_status}', detail has '{detail_status}'"
+            )
+
+        # Validated-by gate: done requires a human-authored Validated-by
+        if detail_status == "done":
+            detail_meta = parse_detail_metadata(detail_path)
+            validated_by = detail_meta.get("validated-by", "").strip()
+            if not validated_by or validated_by in ("—", "-"):
+                errors.append(
+                    f"{item_id}: status is 'done' but Validated-by is empty. "
+                    f"Use 'review' if the agent finished work; 'done' requires a human Validated-by line."
             )
 
         # Parse and check dependencies from index table if 'Depends on' column is present

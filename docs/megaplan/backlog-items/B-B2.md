@@ -13,6 +13,7 @@
 | Depends on | B-B1 |
 | Target | `scripts/verify_workflow.py`, `scripts/setup_hooks.py`, `scripts/_mdparse.py`, `scripts/bootstrap.py`, `tests/test_verify_workflow.py`, `tests/test_bootstrap.py` |
 | Last updated | 2026-07-21 |
+| Validated-by | pre-D-B5 legacy |
 
 ## Outcome
 
