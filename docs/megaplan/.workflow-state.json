@@ -1,0 +1,94 @@
+{
+  "D-B7": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_bootstrap.py::test_with_wiki_flag_errors_with_contrib_pointer",
+      "tests/test_compile_spec.py::test_spec_contains_no_wiki_context_section",
+      "tests/test_install_docs.py::test_no_core_script_imports_contrib",
+      "tests/test_validate_backlog.py::test_item_without_wiki_impact_validates",
+      "tests/test_verify_workflow.py::test_document_post_no_wiki_present_and_no_advisories"
+    ],
+    "sha": "e3ffea8577e84c3a38145eb2eb95ba996d4865b9",
+    "recorded_at_commit": "e3ffea8577e84c3a38145eb2eb95ba996d4865b9"
+  },
+  "D-B8": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_bootstrap.py::test_clone_default_ref_resolves_latest_tag",
+      "tests/test_bootstrap.py::test_clone_path_uses_local_bare_repo_fixture",
+      "tests/test_bootstrap.py::test_from_local_makes_no_network_and_no_clone",
+      "tests/test_bootstrap.py::test_missing_git_is_a_friendly_message_not_a_traceback"
+    ],
+    "sha": "59c8002f3e6b463944e9e43c293ec67baac31002",
+    "recorded_at_commit": "59c8002f3e6b463944e9e43c293ec67baac31002"
+  },
+  "D-B9": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_bootstrap.py::test_bootstrapped_project_can_regenerate_its_own_agents_md",
+      "tests/test_compile_agents.py::test_agent_block_appears_verbatim_with_tables_and_fences",
+      "tests/test_compile_agents.py::test_banner_is_line_one",
+      "tests/test_compile_agents.py::test_human_block_is_absent_from_output",
+      "tests/test_compile_agents.py::test_output_is_deterministic",
+      "tests/test_compile_agents.py::test_two_markers_in_one_section_is_a_compile_error",
+      "tests/test_compile_agents.py::test_unmarked_content_is_a_compile_error_naming_the_heading",
+      "tests/test_install_docs.py::test_committed_agents_md_matches_generator_output",
+      "tests/test_install_docs.py::test_every_relative_link_resolves",
+      "tests/test_install_docs.py::test_methodology_carries_the_kiss_section_agent_marked",
+      "tests/test_install_docs.py::test_skill_md_is_at_most_40_lines",
+      "tests/test_verify_workflow.py::test_agents_freshness_is_wired_into_the_document_pre_gate",
+      "tests/test_verify_workflow.py::test_fresh_agents_md_passes_the_gate",
+      "tests/test_verify_workflow.py::test_stale_agents_md_blocks_with_regenerate_hint"
+    ],
+    "sha": "8c4f3d56c281b170d13462b7dacf5c6c3ea59e8d",
+    "recorded_at_commit": "8c4f3d56c281b170d13462b7dacf5c6c3ea59e8d"
+  },
+  "D-B11": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_setup_hooks.py::test_pre_commit_hook_validates_every_tree",
+      "tests/test_validate_backlog.py::test_all_finds_and_validates_a_nested_tree",
+      "tests/test_validate_backlog.py::test_all_reports_nested_failure_with_the_tree_path",
+      "tests/test_validate_backlog.py::test_all_skips_git_node_modules_and_venvs",
+      "tests/test_validate_backlog.py::test_regression_example_project_at_6d3e879_is_rejected_by_all"
+    ],
+    "sha": "5e28fa036f596671689cde0b8f1bc9e628e75e09",
+    "recorded_at_commit": "5e28fa036f596671689cde0b8f1bc9e628e75e09"
+  },
+  "D-B10": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_setup_hooks.py::test_commit_touching_no_backlog_files_is_unaffected",
+      "tests/test_setup_hooks.py::test_installed_commit_msg_hook_blocks_a_real_commit",
+      "tests/test_setup_hooks.py::test_megaplan_skip_allows_the_commit_and_warns",
+      "tests/test_setup_hooks.py::test_message_naming_a_different_item_is_rejected",
+      "tests/test_setup_hooks.py::test_regression_replaying_6d3e879_is_rejected",
+      "tests/test_setup_hooks.py::test_setup_hooks_installs_both_hooks_and_preserves_existing",
+      "tests/test_setup_hooks.py::test_status_change_with_a_bare_message_is_rejected",
+      "tests/test_setup_hooks.py::test_status_change_with_a_conventional_message_is_accepted",
+      "tests/test_setup_hooks.py::test_two_status_changes_in_one_commit_are_rejected"
+    ],
+    "sha": "028b789ce9981e18bc48b7acd98887a8fb1ca949",
+    "recorded_at_commit": "028b789ce9981e18bc48b7acd98887a8fb1ca949"
+  },
+  "D-B3": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_install_docs.py::test_methodology_documents_the_workflow_state_conflict_hazard"
+    ],
+    "sha": "814474f8f529ab76f7fab24d7a3113e6d91a6230",
+    "recorded_at_commit": "814474f8f529ab76f7fab24d7a3113e6d91a6230"
+  }
+}

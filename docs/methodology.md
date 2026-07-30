@@ -134,6 +134,11 @@ document (pre) → red → green → blue → document (post) → COMPLETE
 Refuse to write production code without a failing test. Refuse to close an item without
 updating both status locations. Declare the current step in the item's `Workflow Step`
 metadata field so a handover can resume.
+
+`docs/megaplan/.workflow-state.json` holds the observed red/green evidence and is
+**committed** — it is audit trail, so never add a `.gitignore` rule for it. Parallel
+agents working the same repo will conflict on it; resolve the conflict by keeping every
+item's entry, never by deleting another item's.
 <!-- /agent -->
 
 ### Security & Exceptions

@@ -176,6 +176,54 @@ def test_no_scripts_megaplan_tracked_in_repo():
 
 
 # --------------------------------------------------------------------------- #
+# D-B3: the red/green evidence file is committed audit trail
+# --------------------------------------------------------------------------- #
+
+WORKFLOW_STATE_REL = "docs/megaplan/.workflow-state.json"
+
+
+def test_workflow_state_is_not_gitignored():
+    """The red/green evidence file is committed, so nothing may ignore it."""
+    import subprocess
+
+    result = subprocess.run(
+        ["git", "check-ignore", "-v", WORKFLOW_STATE_REL],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0, (
+        f"{WORKFLOW_STATE_REL} is gitignored by: {result.stdout.strip()}"
+    )
+
+
+def test_methodology_documents_the_workflow_state_conflict_hazard():
+    """`.workflow-state.json` is documented as committed, with the conflict hazard."""
+    content = METHODOLOGY.read_text()
+    windows = [
+        content[max(0, m - 400) : m + 400]
+        for m in _all_indexes(content, ".workflow-state.json")
+    ]
+    assert windows, "methodology.md must mention docs/megaplan/.workflow-state.json"
+    assert any(
+        "committed" in w and "conflict" in w.lower() for w in windows
+    ), (
+        "methodology.md must state that .workflow-state.json is committed and that "
+        "parallel agents conflict on it"
+    )
+
+
+def _all_indexes(haystack, needle):
+    start = 0
+    while True:
+        found = haystack.find(needle, start)
+        if found == -1:
+            return
+        yield found
+        start = found + 1
+
+
+# --------------------------------------------------------------------------- #
 # D-B7: no core script depends on the extracted wiki add-on
 # --------------------------------------------------------------------------- #
 

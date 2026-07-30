@@ -106,7 +106,7 @@ Phase 2 — make the reliability layer measure the world
 Phase 3 — subtraction
   D-B7  extract Layer 3 / AI wiki
   D-B8  bootstrap → clone+copy; delete bootstrap.ps1
-  D-B9  collapse SKILL.md to a pointer
+  D-B9  AGENTS.md becomes a build artifact; SKILL.md → pointer
   D-B10 hook enforces one-commit-per-B-item
   D-B11 validate every docs/megaplan/ tree in the repo
 ```
@@ -556,6 +556,37 @@ Core drops ~493 LOC, ~60 lines of the densest methodology prose, and ~8 concepts
 - Deleting the idea or the git history. This is extraction, not repudiation — the
   hypothesis is unvalidated, not disproven.
 
+### Why the wiki failed — record this so it is not rebuilt the same way
+
+The wiki was the most explicit instance of a good instinct: *documentation intentionally
+written for agents, distinct from documentation written for humans.* The instinct is
+sound. The implementation chose the wrong axis.
+
+Compare the three attempts in this repo:
+
+| Artifact | Authored or derived | Result |
+|---|---|---|
+| `SPEC.md` — per-item agent context | **Derived** by script, regenerated per task, freshness-gated | Worked. Has never drifted. |
+| AI wiki | **Authored** — `methodology.md` states `pages[]` is "the agent's authored decision" | 100% waived across five cycles, zero real adopters |
+| `AGENTS.md` / `SKILL.md` / `methodology.md` | **Hand-maintained in parallel** | Three defects in Cycle C alone |
+
+The dividing line is not *who reads it* — it is *whether a human writes it twice*.
+An agent-facing artifact that is **derived** costs nothing and cannot drift. One that is
+**authored** rots faster than human docs, because it has no human reader to notice.
+
+Two aggravating factors specific to the wiki:
+
+- **Rationale in agent context argues for its own escape hatch.** The waiver's
+  justification ("the wiki is derived/disposable; forcing every item to populate it
+  would invert the source-wins relationship") is a ready-made argument for waiving it.
+  It was waived every single time.
+- **`suggested_pages` vs `pages[]`** deliberately separated the deterministic half from
+  the authored half — and then made the authored half the one that mattered.
+
+**If this is revived**, the version that works generates wiki pages from code, ADRs and
+the backlog, with a staleness gate — the `SPEC.md` pattern, not the prose pattern.
+Record this in `contrib/wiki/README.md` so the next attempt starts from it.
+
 ### Test plan
 
 | Level | File | Intent |
@@ -640,7 +671,7 @@ The integrity manifest and self-test are preserved unchanged.
 
 ---
 
-## D-B9: Collapse `SKILL.md` to a pointer; single-source `AGENTS.md`
+## D-B9: `AGENTS.md` becomes a build artifact; `SKILL.md` becomes a pointer
 
 | Field | Value |
 |-------|-------|
@@ -651,51 +682,103 @@ The integrity manifest and self-test are preserved unchanged.
 | Verification | TDD |
 | Wiki-Impact | none |
 | Depends on | D-B7 |
-| Target | `skills/megaplan/SKILL.md`, `AGENTS.md`, `docs/methodology.md`, `tests/test_install_docs.py` |
+| Target | `docs/methodology.md`, `scripts/compile_agents.py` (new), `AGENTS.md` (generated), `skills/megaplan/SKILL.md`, `scripts/verify_workflow.py`, `scripts/bootstrap.py`, `tests/test_compile_agents.py` (new), `tests/test_install_docs.py` |
 | Last updated | 2026-07-30 |
 
 ### Outcome
 
-One body of methodology prose. `SKILL.md` becomes a short harness-facing pointer, and
-a test prevents the three-way drift that has already produced three defects.
+There is exactly **one authored copy** of every methodology rule. `AGENTS.md` is
+generated from `docs/methodology.md` and gated on freshness — the same mechanism
+`SPEC.md` already uses, which is the only artifact in megaplan that has never drifted.
+Drift becomes unrepresentable rather than detectable.
+
+### Rationale (read before implementing)
+
+The operator's intent is real and worth serving: *documentation written for agents,
+distinct from documentation written for humans.* The failed attempts split by
+**audience** and authored each copy by hand. The successful one (`SPEC.md`) split by
+**derivation**. This item applies the working pattern to `AGENTS.md`.
+
+The two audiences genuinely differ, and the generator must respect the difference:
+
+- **Humans need rationale**; it lets them judge when a rule may be broken.
+- **Agents must not receive rationale.** A rule's justification is a ready-made
+  argument for its own exception — `Wiki-Impact: none` shipped with its rationale
+  attached and was waived 100% of the time across five cycles. The agent copy carries
+  imperatives and commands only.
+- **Token budget is real for the agent and not for you.** `methodology.md` is a
+  reference to consult; `AGENTS.md` is loaded every session.
 
 ### Scope
 
-- [ ] Reduce `skills/megaplan/SKILL.md` to frontmatter plus ~10 lines: what megaplan
-      is, how to adopt it, and a pointer to `AGENTS.md` / `docs/methodology.md`.
-- [ ] Move any content that exists **only** in `SKILL.md` into `AGENTS.md` first —
-      specifically the **K.I.S.S. / anti-bloat section**, which C-B2 claimed to have
-      put in `AGENTS.md` and did not. `AGENTS.md` is the only file installed at a
-      project root, so this content currently reaches nobody.
-- [ ] Fix both dead `methodology.md` links in `SKILL.md` (line 127 still points at
-      `references/methodology.md`; only the second occurrence was ever corrected).
-- [ ] Add a drift test: any `##` heading in `AGENTS.md` that names a rule must not
-      contradict `docs/methodology.md`; `SKILL.md` must stay under 40 lines.
+- [ ] Add section markers to `docs/methodology.md`: `<!-- agent -->` … `<!-- /agent -->`
+      around content the agent needs, `<!-- human -->` … `<!-- /human -->` around
+      rationale, trade-offs, history and onboarding narrative. Every section must carry
+      exactly one marker — unmarked content is a compile error, so new prose cannot
+      silently miss the agent.
+- [ ] `scripts/compile_agents.py` emits `AGENTS.md` from the agent-marked sections:
+      preserve headings, tables, commands and imperative rules; drop `<!-- human -->`
+      blocks entirely. Deterministic and offline. Emit a
+      `<!-- generated from docs/methodology.md — do not edit -->` banner as line 1.
+- [ ] **Freshness gate**: `verify_workflow.py` fails when `AGENTS.md` is older than
+      `docs/methodology.md`, with `AGENTS.md is stale — run python scripts/compile_agents.py`.
+      Reuse the `check_layer1_spec` mtime pattern; do not write a second staleness check.
+- [ ] Before generating, fold content that exists **only** in `SKILL.md` into
+      `docs/methodology.md` — specifically the **K.I.S.S. / anti-bloat section**, which
+      C-B2 claimed to have put in `AGENTS.md` and did not. `AGENTS.md` is the only file
+      installed at a project root, so that content currently reaches nobody.
+- [ ] Reduce `skills/megaplan/SKILL.md` to frontmatter plus ~10 lines: what megaplan is,
+      how to adopt it, and pointers to `AGENTS.md` and `docs/methodology.md`. Fix the
+      dead `references/methodology.md` link at line 127 — only the second of the two
+      occurrences was ever corrected.
 - [ ] Remove the duplicated Quick start from `docs/methodology.md` (it restates the README).
+- [ ] `bootstrap.py` installs the generated `AGENTS.md`, and also
+      `compile_agents.py` + `docs/methodology.md`, so an installed project can
+      regenerate. Add both to `SCRIPT_FILES` / `LAYOUT` as appropriate.
+- [ ] **No drift test.** A generator makes drift impossible; a test that detects it is
+      the weaker tool. Delete any drift-detection test rather than adding one.
 
 ### Non-goals
 
-- Rewriting the methodology's content. This is de-duplication only. Content trimming
+- Rewriting methodology content. Marking and de-duplication only; content trimming
   belongs to the items that own each subsystem.
+- Generating `README.md`. It is human-only and stays authored.
+- Templating or a template engine. String assembly from marked sections is sufficient.
 
 ### Test plan
 
 | Level | File | Intent |
 |-------|------|--------|
+| Unit | `tests/test_compile_agents.py` | A `<!-- human -->` block is absent from the generated output. |
+| Unit | `tests/test_compile_agents.py` | An `<!-- agent -->` block appears verbatim, tables and code fences intact. |
+| Unit | `tests/test_compile_agents.py` | Unmarked content in `methodology.md` is a compile error naming the heading. |
+| Unit | `tests/test_compile_agents.py` | Output is byte-identical across two runs (deterministic). |
+| Unit | `tests/test_compile_agents.py` | The generated banner is line 1. |
+| Unit | `tests/test_verify_workflow.py` | `AGENTS.md` older than `methodology.md` blocks with the regenerate hint. |
+| Unit | `tests/test_verify_workflow.py` | Freshly generated `AGENTS.md` passes the gate. |
+| Unit | `tests/test_install_docs.py` | Committed `AGENTS.md` matches `compile_agents.py` output exactly. |
 | Unit | `tests/test_install_docs.py` | `SKILL.md` ≤ 40 lines. |
-| Unit | `tests/test_install_docs.py` | `AGENTS.md` contains the K.I.S.S./anti-bloat section. |
-| Unit | `tests/test_install_docs.py` | Every relative link in `SKILL.md` and `AGENTS.md` resolves to an existing file. |
-| Unit | `tests/test_install_docs.py` | No `## ` heading text present in `SKILL.md` is absent from `AGENTS.md`. |
+| Unit | `tests/test_install_docs.py` | `methodology.md` contains the K.I.S.S./anti-bloat section, and it is `<!-- agent -->`-marked. |
+| Unit | `tests/test_install_docs.py` | Every relative link in `AGENTS.md`, `SKILL.md`, `README.md`, `methodology.md` resolves. |
+| Unit | `tests/test_bootstrap.py` | A bootstrapped project can run `compile_agents.py` and reproduce its own `AGENTS.md`. |
 
 ### Verification & Acceptance Criteria
 
-- [ ] Link checker passes on `AGENTS.md`, `SKILL.md`, `README.md`, `docs/methodology.md`.
+- [ ] `python scripts/compile_agents.py && git diff --exit-code AGENTS.md` is clean.
+- [ ] Authored word count across `methodology.md` + `SKILL.md` + `README.md` drops by
+      ≥ 1,500 versus commit `4b94b44`; record before/after in `## Notes`.
+- [ ] No rationale prose reaches `AGENTS.md`: confirm by grepping the generated file for
+      three phrases that exist only in `<!-- human -->` blocks.
 - [ ] `pytest` passes; `ruff check .` clean.
 - [ ] Status `review` in both files, same commit.
 
 ### Traceability
 
-- Pedigree: C-B2 — claimed a `SKILL.md`/`AGENTS.md` sync and delivered the opposite.
+- Pedigree: C-B2 — claimed a `SKILL.md`/`AGENTS.md` sync and delivered the opposite,
+  which is what parallel authorship guarantees eventually.
+- ADR: `ADR-004: agent-facing docs are generated, never authored` — records the
+  authored-vs-derived rule and the three attempts that established it. Cross-reference
+  the wiki post-mortem in D-B7.
 
 ---
 
@@ -808,8 +891,14 @@ project is finally aimed at it.
       green transition — transcript pasted in D-B3's Notes.
 - [ ] Regression tests exist proving the new gates would have rejected Cycle C as it
       shipped at `6d3e879` (D-B4, D-B6, D-B10, D-B11).
-- [ ] Core script LOC: record the before/after total. Target ≤ 1,900 (from 3,248).
-- [ ] `docs/methodology.md` ≤ 200 lines; `AGENTS.md` ≤ 110; `SKILL.md` ≤ 40.
+- [ ] Core script LOC: record the before/after total. Target ≤ 1,900 (from 3,248),
+      excluding `compile_agents.py`.
+- [ ] `AGENTS.md` ≤ 110 lines and **generated** (`compile_agents.py` + `git diff
+      --exit-code AGENTS.md` clean); `SKILL.md` ≤ 40. `docs/methodology.md` is now the
+      single authored source, so it is not capped — but total *authored* methodology
+      words must drop ≥ 1,500 versus `4b94b44`.
+- [ ] Exactly one authored copy of every rule: no `## ` heading text appears in more
+      than one of `methodology.md`, `AGENTS.md`, `SKILL.md` except via generation.
 - [ ] No item marked `done`. The operator closes the cycle.
 
 ## What would prove Cycle D worked
@@ -818,3 +907,154 @@ The operator's stated metric is **review rounds per item trending toward one**
 (Cycle C took three and is still open). Cycle D succeeds if the next cycle after it
 reaches operator review with no defect that a gate could have caught — and fails, no
 matter how much shipped, if the gates again catch zero.
+
+**Interim result: the gates have started working.** During D-B10 the new `commit-msg`
+hook rejected the implementing agent's own first commit — `[megaplan skip]` matched
+anywhere in the message, so a commit whose body *documented* the escape hatch bypassed
+the gate. The agent fixed it, tested it red-then-green, and remade the commit. Separately
+D-B4's Target gate surfaced `D-B4.B1`. That is the first time in this project a gate has
+caught a defect rather than a reviewer.
+
+---
+
+# Amendments — post-review, round 2
+
+D-B1…D-B5 and D-B7…D-B11 are at `review`. D-B6 is unfinished (the implementing agent ran
+out of budget). The items below close the cycle. **They were authored by the reviewer
+after independently re-running every acceptance criterion**, including a from-scratch
+reproduction of D-B8's byte-comparison (identical installs, identical manifests including
+every hash and the hook).
+
+## Operator decisions (settled — implement as stated)
+
+1. **`docs/megaplan/.workflow-state.json` is committed, not ignored.** The red/green
+   evidence is part of the audit trail, and D-B6's review packet is specified to read it.
+   Accepted cost: parallel agents will conflict on it. Remove any `.gitignore` entry for
+   it, commit the current file, and note the conflict hazard in `docs/methodology.md`.
+2. **`contrib` is removed from `pyproject.toml` testpaths.** Core must be independently
+   testable — that is the point of the extraction. Document the add-on's opt-in run
+   (`pytest contrib`) in `contrib/wiki/README.md`, and state there that an unrun add-on
+   rots, which is what killed the wiki the first time.
+
+## Corrected targets (the reviewer's original numbers were wrong)
+
+| Criterion | Original | Corrected | Why |
+|---|---|---|---|
+| `bootstrap.py` LOC | ≤ 250 | **≤ 450** | The same item mandates preserving ~200 lines of manifest/self-test/hook/rewrite behaviour, plus ~45 of constant tables and ~25 of argparse — a ~320-line floor with zero comments. Delivered 433. The clone logic itself is 62 lines. |
+| Core `scripts/*.py` LOC | ≤ 1,900 | **≤ 3,100** | Subtraction worked (−638 wiki, −261 bootstrap); the reviewer under-budgeted the ~430 lines of *new gate code* D-B10 and D-B11 were commissioned to add. Delivered 3,064 (2,841 excluding `compile_agents.py`), plus 942 relocated to `contrib/`. |
+| `AGENTS.md` lines | ≤ 110 | **≤ 200** | D-B9's non-goals forbid content trimming, so the cap was unreachable by design. Delivered 183. Trimming belongs to a later cycle. |
+
+Mark these three boxes `[x]` against the corrected figures and record the original
+numbers alongside them. Do not silently restate the criteria — the correction is the
+reviewer's, and the record should show that.
+
+---
+
+## D-B6 (finish) + bug `D-B6.B1`
+
+| Field | Value |
+|-------|-------|
+| ID | D-B6 |
+| Status | in-progress |
+| Workflow Step | red |
+| Depends on | D-B3, D-B5 |
+| Target | `scripts/review_packet.py`, `tests/test_review_packet.py`, `scripts/megaplan.py` |
+
+The existing uncommitted work is sound and runs end-to-end: all five sections render,
+`--format md` works, exit-1-on-gaps works, five tests pass. **Do not restart it.** Finish
+it additively.
+
+### `D-B6.B1` (blocking) — the packet reports false gaps for every snake_case path
+
+`scripts/review_packet.py:130` reads `Target` through `parse_metadata_table`, which strips
+`_`. Live output on D-B7:
+
+```
+**Missing Target paths:** scripts/validatebacklog.py, scripts/verifyworkflow.py,
+scripts/compilespec.py, scripts/bootstrap.ps1, scripts/mdparse.py
+```
+
+Four of those five exist. Only `bootstrap.ps1` is genuinely missing, so the packet's exit
+code is meaningless — fatal for a tool whose only job is telling the operator what to
+distrust. This is `D-B4.B1` recurring: the raw-value helper that fixed it was adopted only
+by `verify_workflow.py`.
+
+- [ ] Read `Target` through the same raw-value helper `verify_workflow.py` uses.
+- [ ] **Grep for every other caller of `parse_metadata_table` that consumes a value where
+      `_` is significant** (paths, commands, IDs, filenames) and convert them too. Fixing
+      this twice in two items means the bug is in the parser's contract, not its callers:
+      consider making the underscore-stripping variant the explicitly-named one.
+
+### Unimplemented spec (two features, three tests)
+
+- [ ] `## Diff` must be `git diff --stat <recorded_at_commit>..HEAD`, **flagging any
+      changed file not listed in `Target`**. It currently prints a commit log, which was
+      not the section's purpose.
+- [ ] `## Gaps` must include **Scope bullets with no matching Test plan row**.
+- [ ] Add the three missing Test-plan rows: file-changed-outside-`Target` → Gaps, exit 1;
+      Scope-bullet-without-Test-plan-row → Gaps; and the regression row — run the packet
+      against `C-B4` as it existed at commit `6d3e879` and assert Gaps names the
+      non-existent `examples/todo-app`.
+- [ ] Reset `Workflow Step` to `red` before continuing. It currently reads `complete` on
+      an item that does not meet its own spec.
+
+---
+
+## D-B7 (close out)
+
+Blocked on two gate failures, not one. The previous report claimed one.
+
+- [ ] Delete the three `--with-wiki` lines from `scripts/megaplan.py` (lines 23, 105, 106)
+      — the file was off-limits to the previous agent. Behaviour is already correct
+      (`bootstrap` errors with the `contrib/` pointer); this closes the grep criterion.
+- [ ] Correct D-B7's `Target` row: it still lists `scripts/bootstrap.ps1`, which **D-B8
+      deleted**. See the D-B4 amendment below for the general rule.
+- [ ] Re-run the gate and check both boxes only once it passes.
+
+---
+
+## `D-B9.B1` — the freshness gate is wired at the wrong step
+
+`check_agents_freshness` is called only at `document (pre)`
+(`scripts/verify_workflow.py:449`). But `document (post)` is *defined* as "update all docs
+to reflect exactly what was built" — the one step where `docs/methodology.md` actually
+gets edited. Verified: with `methodology.md` newer than `AGENTS.md`, a `document (post)`
+gate reported two failures and staleness was not among them. So an agent can edit the
+methodology during `document (post)` and close the item with a stale, committed
+`AGENTS.md` — defeating D-B9 at exactly the point it matters.
+
+- [ ] Call `check_agents_freshness` at `document-post` as well as `document-pre`.
+- [ ] Test: `AGENTS.md` older than `methodology.md` blocks `document (post) → COMPLETE`.
+- [ ] Test: the same item passes after regeneration.
+
+---
+
+## D-B4 amendment — `Target` needs a story for deletions
+
+This is a defect in the **reviewer's original spec**, not in the implementation. "Every
+path in `Target` must exist on disk" has no story for:
+
+1. items whose deliverable *is* a deletion (D-B7 and D-B8 both delete files); and
+2. an earlier item's `Target` invalidated by a *later* item — precisely what happened:
+   D-B7 legitimately edited `bootstrap.ps1`, D-B8 deleted it, and D-B7 can now never close.
+
+- [ ] A `Target` entry prefixed `-` means **must NOT exist**; the gate asserts absence and
+      reports `Target path should have been deleted but still exists: <p>`.
+- [ ] Evaluate `Target` against the item's own `recorded_at_commit`…`HEAD` window rather
+      than bare `HEAD`, so a later item cannot retroactively break a closed one. If that
+      proves impractical, fall back to: absence of a path listed *without* the `-` prefix
+      is a **warning**, not a block, when the path was deleted by a commit that names a
+      different B-item — and say so in the message.
+- [ ] Tests for both prefixes, and a regression test for the D-B7/D-B8 ordering hazard.
+- [ ] Update `templates/backlog-item.md` and `docs/methodology.md` to document the prefix.
+
+---
+
+## Closing the cycle
+
+- [ ] All eleven items at `review`, each in its own commit.
+- [ ] `pytest` and `ruff check .` clean; `python scripts/compile_agents.py --check` clean.
+- [ ] `python scripts/megaplan.py review <item>` produces **zero false gaps** for every
+      one of D-B1…D-B11. This is the acceptance test for `D-B6.B1` and the best available
+      end-to-end check on the cycle as a whole.
+- [ ] No item marked `done`. The operator closes the cycle.

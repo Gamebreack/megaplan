@@ -28,6 +28,9 @@
 - [x] Node-ID fallback to suite-level with advisory message when node IDs cannot be parsed.
 - [x] Replace `Verification: manual` blanket bypass with `Verification: none` pre-declared rule.
 - [x] Update `AGENTS.md`, `docs/methodology.md`, `templates/backlog-item.md`.
+- [x] Operator decision: `docs/megaplan/.workflow-state.json` is **committed**, not
+      ignored — no `.gitignore` rule may match it.
+- [x] Document the parallel-agent conflict hazard on that file in `docs/methodology.md`.
 
 ## Non-goals
 
@@ -50,6 +53,8 @@
 | Unit | `tests/test_verify_workflow.py` | `Verification: none` added after red is rejected. |
 | Unit | `tests/test_verify_workflow.py` | `Verification: none` without populated `## Notes` is rejected. |
 | Unit | `tests/test_verify_workflow.py` | `check` runs verifier without `--run-verifier`; flag emits warning. |
+| Unit | `tests/test_install_docs.py` | No `.gitignore` rule matches `docs/megaplan/.workflow-state.json`. |
+| Unit | `tests/test_install_docs.py` | `docs/methodology.md` records the file as committed and names the conflict hazard. |
 
 ## Verification & Acceptance Criteria
 
@@ -61,6 +66,68 @@
 ## Notes
 
 - Bootstrapping honesty: Subject to D-B1 gates landed.
+
+### Operator decision — `.workflow-state.json` is committed
+
+Settled by the operator in the round-2 amendments to `cycles/cycle-d.md`: the red/green
+evidence is part of the audit trail and D-B6's review packet is specified to read it, so
+the file is committed rather than ignored. Accepted cost: **parallel agents will conflict
+on it.** Recorded in `docs/methodology.md` (agent-marked, so it reaches `AGENTS.md`).
+No `.gitignore` rule matches it — locked by a test.
+
+### `check` demonstrably blocks a fabricated green (cycle exit criterion)
+
+Three transcripts, run against this repo and a scratch repo, verbatim.
+
+**1. `document (pre)` → `red` records the observation.** Only the new failing test was
+observed:
+
+```
+$ python scripts/megaplan.py check docs/megaplan/backlog-items/D-B3.md
+GATE PASSED — Safe to advance from 'document (pre)' to 'red'.
+
+$ python -c "import json; print(json.load(open('docs/megaplan/.workflow-state.json'))['D-B3'])"
+{'step': 'red', 'verification': 'tdd', 'test_cmd': 'pytest',
+ 'failing': ['tests/test_install_docs.py::test_methodology_documents_the_workflow_state_conflict_hazard'],
+ 'sha': '814474f8f529ab76f7fab24d7a3113e6d91a6230',
+ 'recorded_at_commit': '814474f8f529ab76f7fab24d7a3113e6d91a6230'}
+```
+
+**2. `red` → `green` blocked while the recorded test still failed** (this repo, before
+the fix landed):
+
+```
+$ python scripts/megaplan.py check docs/megaplan/backlog-items/D-B3.md
+GATE BLOCKED — Cannot advance from 'red' to 'green':
+  - Gate FAIL: Tests failed for red -> green transition (pytest)
+exit=1
+```
+
+**3. A hand-edited `.workflow-state.json` cannot fake the pass.** Scratch repo, one
+failing test, state file edited by hand to `{"step": "green", "failing": []}`:
+
+```
+$ python scripts/verify_workflow.py check docs/megaplan/backlog-items/0-B1.md
+GATE BLOCKED — Cannot advance from 'red' to 'green':
+  - Gate FAIL: Tests failed for red -> green transition (pytest)
+exit=1
+```
+
+And with the state file deleted entirely — no red on record:
+
+```
+$ python scripts/verify_workflow.py check docs/megaplan/backlog-items/0-B1.md
+GATE BLOCKED — Cannot advance from 'red' to 'green':
+  - no red recorded for 0-B1 — cannot enter green.
+exit=1
+```
+
+### Known deviation from the plan's spec (not fixed here)
+
+`cycles/cycle-d.md` specifies that `red` → `green` must "require every recorded failing
+node ID to now pass, and no new failures". The shipped gate requires the **whole suite**
+to pass, which implies both but is coarser: it also blocks on unrelated pre-existing
+failures. Left as-is — narrowing it is a behaviour change, not part of this amendment.
 
 ## Traceability
 
