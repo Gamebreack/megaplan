@@ -584,5 +584,36 @@ def main():
     sys.exit(0)
 
 
+def cmd_next(project_root):
+    """Find and print the next actionable B-item in the backlog."""
+    backlog_path = os.path.join(project_root, "docs", "megaplan", "backlog.md")
+    if not os.path.exists(backlog_path):
+        print(f"Error: Backlog file not found at '{backlog_path}'", file=sys.stderr)
+        return 1
+
+    items = parse_backlog_index(backlog_path)
+    if not items:
+        print("Notice: No backlog items found in index table.")
+        return 0
+
+    status_map = {item["id"]: item.get("status", "pending") for item in items}
+
+    for item in items:
+        st = item.get("status", "pending")
+        if st in ("pending", "in-progress"):
+            deps = [d.strip() for d in item.get("depends_on", "").split(",") if d.strip() and d.strip() not in ("—", "-")]
+            deps_met = all(status_map.get(d) == "done" for d in deps)
+            if deps_met:
+                print("Next actionable B-item:")
+                print(f"  ID: {item['id']}")
+                print(f"  Title: {item.get('title', '')}")
+                print(f"  Status: {st}")
+                print(f"  Detail: {item.get('detail', '')}")
+                return 0
+
+    print("No pending B-items found. Backlog is complete!")
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)

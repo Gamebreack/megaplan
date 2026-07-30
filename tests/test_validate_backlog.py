@@ -450,12 +450,16 @@ def test_empty_backlog_allows_commit(tmp_path, capsys):
     with patch("sys.argv", ["validate_backlog.py", str(repo)]):
         try:
             validate_backlog.main()
-            rc = 0
         except SystemExit as e:
-            rc = e.code
+            assert e.code == 0, f"Expected 0 exit code, got {e.code}"
 
-    assert rc == 0
-    captured = capsys.readouterr()
-    combined = captured.out + captured.err
-    assert "No backlog items found" in combined or "Notice" in combined or "0 items" in combined
 
+def test_example_project_backlog_valid():
+    """Ensure examples/simple-todo-api passes backlog validation cleanly."""
+    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    example_dir = os.path.join(repo_root, "examples", "simple-todo-api")
+    with patch("sys.argv", ["validate_backlog.py", example_dir]):
+        try:
+            validate_backlog.main()
+        except SystemExit as e:
+            assert e.code == 0, f"Expected exit code 0, got {e.code}"

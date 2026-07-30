@@ -26,12 +26,12 @@ Critical framework bugs discovered during multi-agent security and technical aud
 
 ## Scope
 
-- [ ] Fix `_write_integrity_manifest()` in `bootstrap.py` to record post-copy SHA-256 hashes when status is `"written"`.
-- [ ] Add `.integrity-manifest.json` SHA-256 manifest creation logic to `bootstrap.ps1`.
-- [ ] Modify `validate_backlog.py` to emit a warning instead of exiting non-zero when the backlog index table has 0 items.
-- [ ] Modify `is_project_type()` in `verify_workflow.py` to exclude `scripts/megaplan/` and virtualenv paths when checking for `.py` files.
-- [ ] Update `bootstrap.py` to ensure `SPEC.md` is present in target project `.gitignore`.
-- [ ] Update `compile_spec.py` module matching to use `re.search(r'\b' + re.escape(module) + r'\b', haystack)`.
+- [x] Fix `_write_integrity_manifest()` in `bootstrap.py` to record post-copy SHA-256 hashes when status is `"written"`.
+- [x] Add `.integrity-manifest.json` SHA-256 manifest creation logic to `bootstrap.ps1`.
+- [x] Modify `validate_backlog.py` to emit a warning instead of exiting non-zero when the backlog index table has 0 items.
+- [x] Modify `is_project_type()` in `verify_workflow.py` to exclude `scripts/megaplan/` and virtualenv paths when checking for `.py` files.
+- [x] Update `bootstrap.py` to ensure `SPEC.md` is present in target project `.gitignore` using exact line matching.
+- [x] Update `compile_spec.py` module matching to use `re.search(r'\b' + re.escape(module) + r'\b', haystack)`.
 
 ## Non-goals
 
@@ -48,8 +48,8 @@ Critical framework bugs discovered during multi-agent security and technical aud
 
 ## Verification & Acceptance Criteria
 
-- [ ] `python scripts/verify_workflow.py check docs/megaplan/backlog-items/C-B1.md` gate passes.
-- [ ] `pytest` passes cleanly.
+- [x] `python scripts/verify_workflow.py check docs/megaplan/backlog-items/C-B1.md` gate passes.
+- [x] `pytest` passes cleanly.
 
 ## Traceability
 

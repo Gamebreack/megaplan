@@ -73,6 +73,7 @@ SCRIPT_FILES = [
     "ingest_wiki.py",
     "setup_hooks.py",
     "megaplan.py",
+    "bootstrap.py",
 ]
 
 
@@ -271,6 +272,8 @@ def _copy_file(src, dst, *, force):
     """
     if os.path.exists(dst) and not force:
         return False
+    if os.path.exists(dst) and os.path.realpath(src) == os.path.realpath(dst):
+        return True
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     shutil.copy2(src, dst)
     return True
@@ -287,6 +290,8 @@ def _copy_file_with_transform(src, dst, rewriter, *, force):
     """
     if os.path.exists(dst) and not force:
         return False
+    if os.path.exists(dst) and os.path.realpath(src) == os.path.realpath(dst):
+        return True
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(src, "r", encoding="utf-8") as f:
         content = f.read()
@@ -482,15 +487,15 @@ def lay_out_framework(src, project_dir, *, with_wiki=False, force=False, framewo
     spec_entry = "SPEC.md"
     if os.path.exists(gitignore_path):
         with open(gitignore_path, "r", encoding="utf-8") as f:
-            gi_content = f.read()
-        if spec_entry not in gi_content:
+            gi_lines = [line.strip() for line in f.read().splitlines()]
+        if spec_entry not in gi_lines:
             with open(gitignore_path, "a", encoding="utf-8") as f:
-                if not gi_content.endswith("\n") and gi_content:
-                    f.write("\n")
-                f.write(f"{spec_entry}\n")
+                f.write(f"\n{spec_entry}\n")
+            print("Notice: Added SPEC.md to .gitignore")
     else:
         with open(gitignore_path, "w", encoding="utf-8") as f:
             f.write(f"{spec_entry}\n")
+        print("Notice: Created .gitignore with SPEC.md")
 
     # Write integrity manifest only when at least one file was actually copied
     # (first lay-out or --force).  On a non-force re-lay-out with nothing written,

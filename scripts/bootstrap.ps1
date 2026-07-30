@@ -67,7 +67,7 @@ $WikiLayout = @{
 $Scripts = @(
     "_mdparse.py", "_wiki_map.py", "compile_spec.py",
     "validate_backlog.py", "validate_wiki.py", "verify_workflow.py",
-    "ingest_wiki.py", "setup_hooks.py", "megaplan.py"
+    "ingest_wiki.py", "setup_hooks.py", "megaplan.py", "bootstrap.py"
 )
 
 # Path rewrites: applied in descending-from-length order during file copy

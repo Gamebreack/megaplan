@@ -64,7 +64,9 @@ def build_wiki_context(repo_root, item_content):
 
 def compile_spec(b_item_path, spec_output_path="SPEC.md"):
     try:
-        repo_root = find_repo_root(start=os.path.dirname(os.path.abspath(__file__)))
+        repo_root = find_repo_root(
+            start=os.path.dirname(os.path.abspath(b_item_path))
+        )
     except FileNotFoundError:
         raise FileNotFoundError(
             "Could not find project root — neither .git nor AGENTS.md "

@@ -121,7 +121,7 @@ You can also install Megaplan via AI coding tool marketplaces:
 | `scripts/_mdparse.py`, `scripts/_wiki_map.py` | Shared helpers |
 | `scripts/setup_hooks.py` | Pre-commit hook installer |
 | `docs/methodology.md` | Full methodology reference |
-| `examples/simple-todo-api/` | Complete example: Todo API with Cycle 0 (scaffold) and Cycle A (CRUD) |
+| `examples/simple-todo-api/` | Complete runnable example: Python Todo API with pytest suite and opt-in AI Wiki |
 
 ---
 

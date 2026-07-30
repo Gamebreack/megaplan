@@ -2,6 +2,7 @@
 
 import os
 import sys
+import pytest
 
 sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
@@ -36,3 +37,34 @@ def test_build_wiki_context_word_boundary(tmp_path):
     # Should NOT match 'app' inside 'apple' or 'application'
     ctx_no_match = compile_spec.build_wiki_context(str(tmp_path), "This is an application spec")
     assert ctx_no_match == ""
+
+
+def test_compile_spec_full_file_generation(tmp_path):
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    item_dir = tmp_path / "docs" / "megaplan" / "backlog-items"
+    item_dir.mkdir(parents=True)
+    item_file = item_dir / "0-B1.md"
+    item_content = (
+        "# 0-B1: Test Item\n\n"
+        "## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n\n"
+        "## Outcome\nTest outcome description.\n\n"
+        "## Scope\n- [ ] Task 1\n\n"
+        "## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover test |\n"
+    )
+    item_file.write_text(item_content)
+    spec_out = str(tmp_path / "SPEC.md")
+
+    compile_spec.compile_spec(str(item_file), spec_output_path=spec_out)
+    assert os.path.exists(spec_out)
+    with open(spec_out, "r", encoding="utf-8") as f:
+        compiled = f.read()
+    assert "SPEC.md" in compiled
+    assert "0-B1" in compiled
+    assert "Test outcome description" in compiled
+
+
+def test_compile_spec_path_traversal_validation(tmp_path):
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    outside_spec = "/tmp/outside_spec.md"
+    with pytest.raises(ValueError):
+        compile_spec.compile_spec(str(tmp_path / "AGENTS.md"), spec_output_path=outside_spec)

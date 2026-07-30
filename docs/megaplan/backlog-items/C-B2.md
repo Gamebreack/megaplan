@@ -23,10 +23,10 @@
 
 ## Scope
 
-- [ ] Update `templates/backlog-item.md` default metadata values and placeholder verification commands.
-- [ ] Update `bootstrap.py` file layout list to omit root `SKILL.md`.
-- [ ] Add K.I.S.S. principles to `AGENTS.md`.
-- [ ] Copy updated `skills/megaplan/SKILL.md` to `~/.gemini/config/skills/megaplan/SKILL.md`.
+- [x] Update `templates/backlog-item.md` default metadata values and placeholder verification commands.
+- [x] Update `bootstrap.py` file layout list to omit root `SKILL.md`.
+- [x] Add K.I.S.S. principles to `AGENTS.md`.
+- [x] Copy updated `skills/megaplan/SKILL.md` to `~/.gemini/config/skills/megaplan/SKILL.md`.
 
 ## Test plan
 
@@ -37,5 +37,5 @@
 
 ## Verification & Acceptance Criteria
 
-- [ ] `python scripts/verify_workflow.py check docs/megaplan/backlog-items/C-B2.md` gate passes.
-- [ ] `pytest` passes cleanly.
+- [x] `python scripts/verify_workflow.py check docs/megaplan/backlog-items/C-B2.md` gate passes.
+- [x] `pytest` passes cleanly.

@@ -22,12 +22,17 @@
 
 ## Scope
 
-- [ ] Implement `scripts/megaplan.py` CLI wrapper.
-- [ ] Support custom test/lint command overrides for Layer 2 gates.
-- [ ] Fix framework `--selftest` detection in `verify_workflow.py`.
+- [x] Implement `scripts/megaplan.py` CLI runner with subcommands: `init`, `check`, `next`, `status`, `selftest`.
+- [x] Support custom test/lint command overrides in `.megaplan.json` or `megaplan.md` for Layer 2 gates.
+- [x] Fix framework `--selftest` detection and `.integrity-manifest.json` generation.
 
 ## Test plan
 
 | Level | File | Intent |
 |-------|------|--------|
 | Unit | `tests/test_verify_workflow.py` | Verify CLI subcommands and framework `--selftest`. |
+
+## Verification & Acceptance Criteria
+
+- [x] `python scripts/megaplan/megaplan.py check docs/megaplan/backlog-items/C-B3.md` gate passes.
+- [x] `pytest` passes cleanly.

@@ -1,0 +1,21 @@
+{
+  "files": {
+    "AGENTS.md": "fddcc49c406530fb20dfd358cc847052c016b138fd089589c4f74fb70ae708b8",
+    "docs/megaplan/megaplan.md": "f5a97c12a1101c9762f5975d80f32bb26b20c168a6e0204ae54c0465883f20cd",
+    "docs/megaplan/backlog.md": "1be3837943b85a4a19d220183b655291278075e2b17774d11b838b088e0f5fda",
+    "docs/megaplan/glossary.md": "fe6eb9809d0931ad7a447f683caa7cda415480390d12f692b1cc92e2a5fe36fa",
+    "scripts/megaplan/verify_workflow.py": "edcc99c998868c494c175d2465aadb15a0bc2c079092e798e7d1151b831cb16b",
+    "scripts/megaplan/validate_backlog.py": "9885c0576a0639397b092d4d139e0f5208eae16191e18bb9aa96136dc9019243",
+    "scripts/megaplan/compile_spec.py": "21ef3fc51ac59e27a305fdb6c708a3cc70d422fb968aa8015fc058f50d15ad54",
+    "scripts/megaplan/ingest_wiki.py": "7be1e259576bc947d6fbeb0b50bdd04b620d9b5e178be33f3d0a36e954e640e0",
+    "scripts/megaplan/validate_wiki.py": "835d3efc6545054254f9a99d6277112d10d6dc604c7d6735aae79dc220fe93bd",
+    "scripts/megaplan/setup_hooks.py": "e797a354b1a58e4f858e61526e602cb482e3072ab309265d16748f02bb94b27c",
+    "scripts/megaplan/megaplan.py": "b2f4c2eafe834e39833e684fd7b4c5628aeeb77e5211f6b8263b77a9e549a0a9",
+    "scripts/megaplan/bootstrap.py": "08b3c573d03c483dc0eefcf3afa8f29e7efab07b7affbcc8b45ce7f1bf45ac26",
+    "scripts/megaplan/_mdparse.py": "007ab4406fa9676b6f31f52101f37343250bffd6ffa8cc54cd217e7166caa62b",
+    "scripts/megaplan/_wiki_map.py": "94dc333c169be1aa09b733505f229d021045c14b98dd22ce9748060b880e3689"
+  },
+  "hook": {
+    "pre-commit": "63789ea68d9c8ab8097bd997c3f6d46141909c5b30ca9cecefbf5466d4d4a9a8"
+  }
+}

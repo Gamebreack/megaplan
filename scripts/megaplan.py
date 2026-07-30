@@ -5,8 +5,10 @@ import os
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-if SCRIPT_DIR not in sys.path:
-    sys.path.insert(0, SCRIPT_DIR)
+PARENT_DIR = os.path.dirname(SCRIPT_DIR)
+for d in (SCRIPT_DIR, PARENT_DIR):
+    if d not in sys.path:
+        sys.path.insert(0, d)
 
 
 def main():
@@ -26,6 +28,9 @@ def main():
     init_parser.add_argument(
         "--ref", default="", help="Framework git reference tag or branch"
     )
+    init_parser.add_argument(
+        "--project-dir", default="", help="Target project directory"
+    )
 
     # check
     check_parser = subparsers.add_parser(
@@ -40,7 +45,15 @@ def main():
         help="Execute test runner and static analysis",
     )
     check_parser.add_argument(
-        "--project-dir", default="", help="Project root directory"
+        "--project-dir", default=".", help="Project root directory"
+    )
+
+    # next
+    next_parser = subparsers.add_parser(
+        "next", help="Find and display the next actionable B-item in the backlog"
+    )
+    next_parser.add_argument(
+        "project_dir", nargs="?", default=".", help="Project directory"
     )
 
     # status
@@ -61,15 +74,20 @@ def main():
         "selftest", help="Run Megaplan installation self-test"
     )
     selftest_parser.add_argument(
-        "--project-dir", default="", help="Project directory to verify"
+        "project_dir", nargs="?", default=".", help="Project directory to verify"
     )
 
     args = parser.parse_args()
 
     if args.command == "init":
-        import bootstrap
+        try:
+            import bootstrap
+        except ImportError:
+            print("Error: bootstrap.py not found.", file=sys.stderr)
+            return 1
 
-        argv = ["bootstrap.py", "--project-dir", os.getcwd()]
+        target = args.project_dir or os.getcwd()
+        argv = ["bootstrap.py", "--project-dir", target]
         if args.with_wiki:
             argv.append("--with-wiki")
         if args.force:
@@ -91,6 +109,11 @@ def main():
             argv.extend(["--project-dir", args.project_dir])
         sys.argv = argv
         return verify_workflow.main()
+
+    elif args.command == "next":
+        import validate_backlog
+
+        return validate_backlog.cmd_next(args.project_dir)
 
     elif args.command == "status":
         import validate_backlog

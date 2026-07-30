@@ -804,5 +804,18 @@ def test_bootstrap_gitignore_spec(framework_src, tmp_path):
     bootstrap.lay_out_framework(framework_src, project_dir, force=False)
     gitignore = project_dir / ".gitignore"
     assert gitignore.exists()
-    assert "SPEC.md" in gitignore.read_text()
+    lines = [line.strip() for line in gitignore.read_text().splitlines()]
+    assert "SPEC.md" in lines
+
+
+def test_bootstrap_gitignore_spec_comment_and_negation_edge_cases(framework_src, tmp_path):
+    """Bootstrap appends exact SPEC.md to .gitignore even if comments or !SPEC.md exist."""
+    project_dir = tmp_path / "project_comment"
+    project_dir.mkdir()
+    gitignore = project_dir / ".gitignore"
+    gitignore.write_text("# Do not ignore SPEC.md comments\n!SPEC.md\n")
+
+    bootstrap.lay_out_framework(framework_src, project_dir, force=True)
+    lines = [line.strip() for line in gitignore.read_text().splitlines()]
+    assert "SPEC.md" in lines
 

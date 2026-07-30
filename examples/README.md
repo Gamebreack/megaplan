@@ -1,38 +1,24 @@
 # Megaplan Examples
 
-This directory contains a complete, filled-out example of a Megaplan-enabled project.
+This directory contains a complete, working example of a Megaplan-enabled project.
 
 ## What this is
 
-A simple Todo API project demonstrating:
-- Cycle 0 (Scaffold): Project setup + database schema
-- Cycle A (Todo domain): CRUD operations + list with pagination
+A simple Python Todo API project demonstrating:
+- Cycle 0 (Core Logic & Tests): In-memory TodoApp store, unit tests, and AI Wiki context.
 
-The example shows how Megaplan looks in practice: real cycles, backlog items, and status values.
+The example shows how Megaplan looks in practice: real source code, tests (`pytest`), backlog items, and status values.
 
 ## How to read it
 
 Start with `docs/megaplan/megaplan.md` to see the overall roadmap, then:
-1. `backlog.md` — Global index with all items
-2. `backlog-items/` — Individual item details
+1. `docs/megaplan/backlog.md` — Global index with all items
+2. `docs/megaplan/backlog-items/` — Individual item details
+3. `src/app.py` & `tests/test_app.py` — Source code and unit test implementation
 
-## Status values in this example
+## Running tests
 
-| Status | Items | Meaning |
-|--------|-------|---------|
-| `done` | 0-B1, 0-B2 | Completed work |
-| `in-progress` | A-B1 | Currently being worked on |
-| `ready` | A-B2 | Queued, waiting for A-B1 |
-| `pending` | — | Not yet scoped |
-| `blocked` | — | Waiting on dependency |
-| `superseded` | — | Replaced by newer approach |
-
-## What to notice
-
-- **Dual-update discipline**: Each done item has status updated in both `backlog.md` (index) and the detail file
-- **Cycle gating**: Cycle A cannot start until Cycle 0 is complete
-- **Workflow progression**: A-B1 follows document → red → green → blue → document → COMPLETE
-
-## Adding your own example
-
-Want to add another example project? Create a new directory under `examples/` with the same structure.
+```bash
+cd examples/simple-todo-api
+pytest
+```

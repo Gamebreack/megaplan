@@ -23,9 +23,9 @@ Three new dedicated unit test files covering untracked modules:
 
 ## Scope
 
-- [ ] Create `tests/test_compile_spec.py` (word boundary matching, path traversal protection, spec layout).
-- [ ] Create `tests/test_validate_wiki.py` (front-matter validation, missing B-item links, manifest checks).
-- [ ] Create `tests/test_mdparse.py` (pipe table parsing, section extraction, code block fence isolation).
+- [x] Create `tests/test_compile_spec.py` (word boundary matching, full file generation, error handling).
+- [x] Create `tests/test_validate_wiki.py` (front-matter validation, unindexed pages, missing INDEX.md, manifest commit warnings).
+- [x] Create `tests/test_mdparse.py` (pipe table parsing, section extraction, code block fence isolation).
 
 ## Test plan
 
@@ -34,3 +34,8 @@ Three new dedicated unit test files covering untracked modules:
 | Unit | `tests/test_compile_spec.py` | Cover compile_spec module functions. |
 | Unit | `tests/test_validate_wiki.py` | Cover validate_wiki module functions. |
 | Unit | `tests/test_mdparse.py` | Cover _mdparse helper functions. |
+
+## Verification & Acceptance Criteria
+
+- [x] `python scripts/megaplan/megaplan.py check docs/megaplan/backlog-items/C-B5.md` gate passes.
+- [x] `pytest` passes cleanly (130/130 passed).

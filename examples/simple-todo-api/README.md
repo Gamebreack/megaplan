@@ -1,33 +1,29 @@
 # Simple Todo API — Megaplan example
 
-A worked example of Megaplan applied to a small Todo CRUD API. Two cycles:
+A worked example of Megaplan applied to a zero-dependency Python Todo API:
 
-- **Cycle 0**: scaffold + database schema (`0-B1`, `0-B2`)
-- **Cycle A**: CRUD endpoints (`A-B1`, `A-B2`, `A-B3`)
-
-Plus an early prototype kept for traceability: `0-B3` (superseded).
+- **Cycle 0**: Core TodoApp store & unit tests (`0-B1`)
 
 ## Layout
 
 ```
-docs/megaplan/
-├── megaplan.md             # cycle overview
-├── backlog.md              # status index across all items
-├── glossary.md             # canonical domain glossary
-├── adr/
-│   └── ADR-001.md          # ORM choice (Prisma)
-└── backlog-items/          # one file per backlog item
+examples/simple-todo-api/
+├── src/
+│   └── app.py              # TodoApp implementation
+├── tests/
+│   └── test_app.py         # Unit tests (pytest)
+├── pyproject.toml
+└── docs/megaplan/
+    ├── megaplan.md         # cycle overview
+    ├── backlog.md          # status index across all items
+    ├── glossary.md         # canonical domain glossary
+    ├── backlog-items/      # one file per backlog item (0-B1.md)
+    └── wiki/               # opt-in AI Wiki context
 ```
 
-## Statuses demonstrated
+## Running the example
 
-| Status | Where to see it |
-|---|---|
-| `done` | `0-B1`, `0-B2` |
-| `in-progress` | `A-B1` |
-| `ready` | `A-B2` |
-| `blocked` | `A-B3` |
-| `superseded` | `0-B3` |
-| `pending` | not shown — same shape as `ready` minus the "unblocked" confirmation |
-
-The full status vocabulary is defined in [`docs/methodology.md`](../../docs/methodology.md) (and mirrored in [`docs/megaplan/backlog.md`](docs/megaplan/backlog.md)).
+```bash
+cd examples/simple-todo-api
+pytest
+```

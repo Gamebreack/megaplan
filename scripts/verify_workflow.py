@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import os
 import re
 import shutil
@@ -158,20 +159,57 @@ def check_layer1_spec(b_item_path, repo_root):
     return errors
 
 
+def load_custom_verifiers(repo_root):
+    """Load custom verifier command overrides from .megaplan.json or megaplan.md."""
+    custom = {}
+    json_config = os.path.join(repo_root, ".megaplan.json")
+    if os.path.exists(json_config):
+        try:
+            with open(json_config, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict) and "verifiers" in data and isinstance(data["verifiers"], dict):
+                    custom.update(data["verifiers"])
+        except (json.JSONDecodeError, OSError):
+            pass
+
+    megaplan_md = os.path.join(repo_root, "docs", "megaplan", "megaplan.md")
+    if os.path.exists(megaplan_md):
+        try:
+            with open(megaplan_md, "r", encoding="utf-8") as f:
+                content = f.read()
+            verifiers_sec = parse_markdown_section(content, "Verifiers")
+            if verifiers_sec:
+                for line in verifiers_sec.splitlines():
+                    line_str = line.strip()
+                    if line_str.startswith("|"):
+                        cells = [c.strip() for c in line_str.split("|")[1:-1]]
+                        if len(cells) >= 2:
+                            stage = cells[0].lower()
+                            cmd = cells[1]
+                            if stage in ("test", "lint", "typecheck") and cmd and not cmd.startswith("-") and cmd.lower() != "command":
+                                custom[stage] = cmd
+        except OSError:
+            pass
+
+    return custom
+
+
 def check_layer2_verifier(repo_root, skip_stages=None):
     errors = []
     skip_stages = skip_stages or []
+    custom_verifiers = load_custom_verifiers(repo_root)
 
     if "test" not in skip_stages:
-        for cmd in [
+        test_cmds = [custom_verifiers["test"]] if "test" in custom_verifiers else [
             "npm test",
             "pytest",
             "cargo test",
             "go test ./...",
             "python -m pytest",
-        ]:
+        ]
+        for cmd in test_cmds:
             tool_type = get_tool_type(cmd)
-            if tool_type and not is_project_type(tool_type, repo_root):
+            if tool_type and not is_project_type(tool_type, repo_root) and "test" not in custom_verifiers:
                 continue
             if not command_exists(cmd):
                 continue
@@ -183,9 +221,12 @@ def check_layer2_verifier(repo_root, skip_stages=None):
                 break
 
     if "lint" not in skip_stages:
-        for cmd in ["npm run lint", "ruff check .", "eslint .", "cargo clippy"]:
+        lint_cmds = [custom_verifiers["lint"]] if "lint" in custom_verifiers else [
+            "npm run lint", "ruff check .", "eslint .", "cargo clippy"
+        ]
+        for cmd in lint_cmds:
             tool_type = get_tool_type(cmd)
-            if tool_type and not is_project_type(tool_type, repo_root):
+            if tool_type and not is_project_type(tool_type, repo_root) and "lint" not in custom_verifiers:
                 continue
             if not command_exists(cmd):
                 continue
@@ -418,7 +459,20 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
 
 
 def cmd_check(args):
-    b_item_path = os.path.abspath(args.b_item)
+    if not args.b_item:
+        print(
+            "Error: Please specify path to a B-item detail file "
+            "(e.g. docs/megaplan/backlog-items/0-B1.md).",
+            file=sys.stderr,
+        )
+        return 1
+
+    project_dir = getattr(args, "project_dir", ".") or "."
+    b_item_path = (
+        args.b_item
+        if os.isabs(args.b_item)
+        else os.path.join(project_dir, args.b_item)
+    )
 
     if not os.path.exists(b_item_path):
         print(f"Error: B-item file not found: {b_item_path}", file=sys.stderr)
@@ -554,6 +608,8 @@ REQUIRED_SELFTEST_FILES = [
     "scripts/megaplan/ingest_wiki.py",
     "scripts/megaplan/validate_wiki.py",
     "scripts/megaplan/setup_hooks.py",
+    "scripts/megaplan/megaplan.py",
+    "scripts/megaplan/bootstrap.py",
     "scripts/megaplan/_mdparse.py",
     "scripts/megaplan/_wiki_map.py",
     "docs/megaplan/megaplan.md",
@@ -588,14 +644,6 @@ def cmd_selftest(args):
         project_dir, "docs", "megaplan", ".integrity-manifest.json"
     )
     if not os.path.exists(manifest_path):
-        is_framework_repo = os.path.exists(
-            os.path.join(project_dir, "skills", "megaplan", "SKILL.md")
-        )
-        if is_framework_repo:
-            print(
-                "Dogfooding: Framework repo self-test OK (integrity manifest not required for framework source)."
-            )
-            return 0
         errors.append(
             "No integrity manifest at `docs/megaplan/.integrity-manifest.json`. "
             "Was the install completed?"
@@ -720,18 +768,28 @@ def main():
         "check",
         help="Verify prerequisites for advancing to the next workflow step",
     )
-    check_parser.add_argument("b_item", help="Path to the B-item .md file")
+    check_parser.add_argument("b_item", nargs="?", default="", help="Path to the B-item .md file")
     check_parser.add_argument(
         "--run-verifier",
         action="store_true",
         help="Execute Layer 2 verification commands (tests, lint, typecheck)",
+    )
+    check_parser.add_argument(
+        "--project-dir",
+        default=".",
+        help="Path to project root directory",
     )
 
     status_parser = subparsers.add_parser(
         "status",
         help="Show current workflow state of a B-item",
     )
-    status_parser.add_argument("b_item", help="Path to the B-item .md file")
+    status_parser.add_argument("b_item", nargs="?", default="", help="Path to the B-item .md file")
+    status_parser.add_argument(
+        "--project-dir",
+        default=".",
+        help="Path to project root directory",
+    )
 
     args = parser.parse_args()
 

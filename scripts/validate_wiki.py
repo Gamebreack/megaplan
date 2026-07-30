@@ -67,7 +67,8 @@ def _check_manifest(repo_root, wiki_dir, errors):
             continue
         if "updated_at_commit" not in entry:
             errors.append(f"manifest item '{item_id}' missing 'updated_at_commit'.")
-        for page in entry.get("pages", []) or []:
+        for item in entry.get("pages", []) or []:
+            page = item[0] if isinstance(item, (list, tuple)) else item
             if not os.path.exists(os.path.join(wiki_dir, page)):
                 errors.append(
                     f"manifest item '{item_id}' lists page '{page}' that does not exist."
