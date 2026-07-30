@@ -11,7 +11,7 @@
 | Verification | TDD |
 | Wiki-Impact | none |
 | Depends on | D-B1 |
-| Target | scripts/verify_workflow.py, scripts/compile_spec.py, templates/backlog-item.md, docs/methodology.md, AGENTS.md |
+| Target | scripts/verify_workflow.py, scripts/compile_spec.py, templates/backlog-item.md, docs/methodology.md, AGENTS.md, tests/test_verify_workflow.py, tests/test_install_docs.py |
 | Last updated | 2026-07-30 |
 
 ## Outcome
@@ -54,9 +54,12 @@ Amendment (round 2 — a defect in the reviewer's original spec, not in the impl
 | Regression | `tests/test_verify_workflow.py` | The D-B7/D-B8 ordering hazard: a path deleted by another item's commit warns instead of blocking. |
 | Unit | `tests/test_verify_workflow.py` | A path deleted by the item's *own* commit still blocks — use the `-` prefix. |
 | Unit | `tests/test_install_docs.py` | `templates/backlog-item.md` and `docs/methodology.md` document the `-` prefix. |
+| Regression | `tests/test_verify_workflow.py` | Each of C-B1…C-B5 as they were at commit `6d3e879` is rejected by these gates. |
+| Unit | `tests/test_verify_workflow.py` | The same gates pass against the current D-B4 content. |
 
 ## Verification & Acceptance Criteria
 
+- [x] The regression test above fails against `6d3e879` content and passes against current.
 - [x] `pytest` passes; `ruff check .` clean.
 - [x] Status `review` in both files, same commit.
 
@@ -66,6 +69,27 @@ Amendment (round 2 — a defect in the reviewer's original spec, not in the impl
 - Known pre-existing bug: `parse_metadata_table` strips underscores from values via `re.sub(r"[*_`]", "")`. This means Target paths containing underscores are silently mangled. Not fixed here (Rule 1: no new features). Filed for a future cycle.
   **Update:** fixed for this gate as `D-B4.B1` (raw read of the `Target` row), and the
   parser's *contract* was changed under `D-B6.B1` so the safe variant is the default.
+
+### The plan's regression row and criterion were missing from this item
+
+`cycles/cycle-d.md` gives D-B4 a `Regression` Test-plan row ("Each of C-B1…C-B5 as they
+were at commit `6d3e879` is rejected by these gates") and an acceptance criterion ("fails
+against `6d3e879` content and passes against current"). **Neither reached this item file
+when it was first written**, and no such test existed — `grep -rn 6d3e879 tests/` found
+regression tests for D-B6, D-B10 and D-B11 only, which is three of the four the cycle exit
+criteria name. Both are now restored and the test is written, parametrised over all five
+Cycle C items:
+
+```
+$ pytest tests/test_verify_workflow.py -k "6d3e879 or same_gates_pass"
+6 passed, 45 deselected
+```
+
+It is a two-sided test, which is what the criterion asks for: the five historical items
+must be **rejected** (C-B4 additionally by name — `examples/todo-app`), and the current
+D-B4 content must **pass** the same gate. There is no red-then-green for it: the gates it
+exercises were delivered in this item's first commit, and the assertion that old content
+fails is the evidence. Recorded as such rather than presented as TDD.
 
 ### Round-2 amendment — `Target` had no story for deletions
 

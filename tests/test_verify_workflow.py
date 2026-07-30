@@ -866,3 +866,43 @@ def test_agents_freshness_is_wired_into_the_document_pre_gate(tmp_path):
             "document-pre", str(item), str(tmp_path)
         )
     assert any("AGENTS.md is stale" in e for e in errors), errors
+
+
+# --------------------------------------------------------------------------- #
+# D-B4 regression: Cycle C as it shipped at 6d3e879 is rejected by the claim gates
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("item_id", ["C-B1", "C-B2", "C-B3", "C-B4", "C-B5"])
+def test_regression_cycle_c_at_6d3e879_is_rejected_by_the_claim_gates(tmp_path, item_id):
+    """All five Cycle C items were marked `done` with 22 unchecked boxes between
+    them, and C-B4's `Target` named `examples/todo-app`, which never existed."""
+    content = subprocess.run(
+        ["git", "show", f"6d3e879:docs/megaplan/backlog-items/{item_id}.md"],
+        cwd=FRAMEWORK_REPO, capture_output=True, text=True, check=True,
+    ).stdout
+    item = tmp_path / f"{item_id}.md"
+    item.write_text(
+        content.replace("| Workflow Step | complete |", "| Workflow Step | document-post |")
+    )
+
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", str(item), str(tmp_path)
+        )
+    assert any("Unchecked" in e or "Missing" in e or "Target path" in e for e in errors), (
+        f"{item_id} at 6d3e879 must be rejected by the claim gates, got {errors}"
+    )
+    if item_id == "C-B4":
+        assert any("examples/todo-app" in e for e in errors), errors
+
+
+def test_the_same_gates_pass_against_the_current_d_b4(tmp_path):
+    """The other half of the criterion: the gates pass on today's content."""
+    item = os.path.join(FRAMEWORK_REPO, "docs", "megaplan", "backlog-items", "D-B4.md")
+    with patch("verify_workflow.check_layer2_verifier", return_value=[]), \
+         patch("verify_workflow.check_layer3_ingestion", return_value=[]):
+        errors = verify_workflow.check_step_gate(
+            "document-post", item, FRAMEWORK_REPO
+        )
+    assert errors == [], errors
