@@ -26,10 +26,10 @@ curl -sSL https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/boo
 
 That lays out `AGENTS.md` at the root, `docs/megaplan/` with the four core templates (plus the wiki templates if you opt in), the framework scripts under `scripts/megaplan/`, and the pre-commit hook. The bootstrap resolves the **latest version** automatically from the GitHub Releases API; pin a specific version with `--ref v2.0.0` if you need to.
 
-Verify the install any time:
+Verify the install any time with the unified CLI runner:
 
 ```bash
-python scripts/megaplan/verify_workflow.py --selftest
+python scripts/megaplan/megaplan.py selftest
 # expected: "selftest OK: Megaplan install is internally consistent."
 ```
 
@@ -112,6 +112,7 @@ You can also install Megaplan via AI coding tool marketplaces:
 | `templates/wiki/` | AI wiki templates (opt-in) |
 | `scripts/bootstrap.py` | The dumb-install bootstrap (one-line install, Linux/macOS) |
 | `scripts/bootstrap.ps1` | The dumb-install bootstrap (one-line install, Windows PowerShell 5+) |
+| `scripts/megaplan.py` | Unified CLI runner (`init`, `check`, `status`, `selftest`) |
 | `scripts/compile_spec.py` | Compile a B-item into `SPEC.md` |
 | `scripts/validate_backlog.py` | Verify backlog integrity and cycle sync |
 | `scripts/verify_workflow.py` | Workflow gate enforcement + `--selftest` |
