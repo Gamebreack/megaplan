@@ -390,3 +390,42 @@ def test_contrib_readme_documents_its_opt_in_run():
     assert "rot" in content.lower(), (
         "contrib/wiki/README.md must state that an unrun add-on rots"
     )
+
+
+# --------------------------------------------------------------------------- #
+# D-B2: the committed self-install is gone, and stays gone
+# --------------------------------------------------------------------------- #
+
+
+def _git_out(*args):
+    import subprocess
+
+    return subprocess.run(
+        ["git", *args], cwd=str(REPO_ROOT), capture_output=True, text=True
+    )
+
+
+def test_duplicated_methodology_and_manifest_are_not_tracked():
+    """D-B2 deleted both; nothing may re-add them.
+
+    `docs/megaplan/methodology.md` was a byte-identical dupe of
+    `docs/methodology.md`, and the manifest belongs to an install, not the source.
+    """
+    for path in ("docs/megaplan/methodology.md", "docs/megaplan/.integrity-manifest.json"):
+        assert _git_out("ls-files", path).stdout.strip() == "", (
+            f"{path} is tracked again — D-B2 removed it"
+        )
+
+
+def test_spec_md_is_ignored_not_tracked_and_the_choice_is_documented():
+    """`SPEC.md` was both tracked and ignored, which is incoherent. Pick one."""
+    assert _git_out("ls-files", "SPEC.md").stdout.strip() == "", (
+        "SPEC.md must not be tracked — it is a per-item ephemeral artifact"
+    )
+    assert _git_out("check-ignore", "-q", "SPEC.md").returncode == 0, (
+        "SPEC.md must be gitignored"
+    )
+    content = README.read_text()
+    assert "SPEC.md" in content and ".gitignore" in content, (
+        "README.md must document that SPEC.md is ignored rather than tracked"
+    )
