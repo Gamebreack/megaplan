@@ -18,13 +18,13 @@ See `docs/methodology.md` for the full reference.
 
 ## Quick start
 
-Run this in your project directory (any git repo):
+Prerequisites: **Python 3.10+** and **git**. Run this in your project directory (any git repo):
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/bootstrap.py | python3 -
 ```
 
-That lays out `AGENTS.md` at the root, `docs/megaplan/` with the four core templates, the framework scripts under `scripts/megaplan/`, and the pre-commit hook. The bootstrap resolves the **latest version** automatically from the GitHub Releases API; pin a specific version with `--ref v2.0.0` if you need to.
+That shallow-clones the framework (`git clone --depth 1`), then lays out `AGENTS.md` at the root, `docs/megaplan/` with the four core templates, the framework scripts under `scripts/megaplan/`, and the pre-commit hook. The bootstrap picks the **newest release tag** automatically; pin a specific tag or branch with `--ref v2.0.0`.
 
 Verify the install any time with the unified CLI runner:
 
@@ -33,15 +33,22 @@ python scripts/megaplan/megaplan.py selftest
 # expected: "selftest OK: Megaplan install is internally consistent."
 ```
 
-### Windows (PowerShell 5+)
+### Windows
+
+There is no PowerShell installer — the Python bootstrap covers Windows, since **Python 3.10+** and **Git for Windows** are prerequisites on every platform. In PowerShell:
 
 ```powershell
-powershell -c "irm https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/bootstrap.ps1 | iex"
+python -c "import urllib.request,runpy,tempfile,os;u='https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/bootstrap.py';d=tempfile.mkdtemp();p=os.path.join(d,'bootstrap.py');open(p,'wb').write(urllib.request.urlopen(u).read());runpy.run_path(p,run_name='__main__')"
 ```
 
-Prerequisites: **Python 3.10+** (for running the framework scripts), **Git for Windows** (for the pre-commit hook, which requires Git Bash), and **PowerShell 5+** (included with Windows 10/11).
+Or in two steps, which is easier to read and to audit:
 
-> **Limitations:** The pre-commit hook is a bash script and requires Git Bash (installed by default with Git for Windows). PowerShell-native git hooks are not supported. If Python is not on your PATH, the bootstrap prints a warning and skips the self-test — install Python first, then run the verification manually.
+```powershell
+git clone --depth 1 https://github.com/Gamebreack/megaplan.git $env:TEMP\megaplan
+python $env:TEMP\megaplan\scripts\bootstrap.py --from-local $env:TEMP\megaplan
+```
+
+> **Limitations:** The pre-commit hook is a bash script and requires Git Bash (installed by default with Git for Windows). PowerShell-native git hooks are not supported.
 
 ```bash
 python scripts/megaplan/verify_workflow.py --selftest
@@ -54,7 +61,7 @@ python scripts/megaplan/verify_workflow.py --selftest
 | `--force` | Overwrite existing files (default: skip, with a warning) |
 | `--ref v2.0.0` | Pin a specific version (tag or branch name) |
 | `--project-dir PATH` | Install into a different directory (default: current) |
-| `--from-local PATH` | Use a local framework checkout instead of downloading (testing/dev) |
+| `--from-local PATH` | Use a local framework checkout instead of cloning (testing/dev) |
 | `--skip-hook` | Skip the pre-commit hook install |
 | `--skip-self-test` | Skip the self-test at the end (not recommended) |
 
@@ -71,9 +78,10 @@ curl -sSL https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/boo
 ### Troubleshooting
 
 - **`Error: <dir> is not a git repository`** — Run `git init` first, or pass `--skip-hook` to install without the hook.
-- **`warning: could not reach GitHub Releases API`** — Network blocked or rate-limited; the bootstrap fell back to `main` (unstable). Pass `--ref v2.0.0` to pin a stable version.
+- **`Error: `git` was not found on PATH`** — Install git, or pass `--from-local PATH` if you already have a framework checkout.
+- **`warning: could not list remote tags`** — Network blocked; the bootstrap fell back to the repo's default branch (unstable). Pass `--ref v2.0.0` to pin a release.
 - **`Self-test: FAILED`** — Run `python scripts/megaplan/verify_workflow.py --selftest` for the specific missing files. The most common cause is a partial lay-out from a previous interrupted run; re-run the bootstrap.
-- **Python version** — Megaplan requires Python 3.10+ (3.12+ recommended for the secure tarfile filter; 3.9-3.11 falls back to a manual path-traversal check). Check with `python3 --version`.
+- **Python version** — Megaplan requires Python 3.10+. Check with `python3 --version`.
 
 ## Harness compatibility
 
@@ -108,8 +116,7 @@ You can also install Megaplan via AI coding tool marketplaces:
 | `templates/glossary.md` | Starter for your domain glossary |
 | `templates/backlog-item.md` | Starter for each B-item detail file |
 | `templates/adr.md` | Starter for Architecture Decision Records (ADRs) |
-| `scripts/bootstrap.py` | The dumb-install bootstrap (one-line install, Linux/macOS) |
-| `scripts/bootstrap.ps1` | The dumb-install bootstrap (one-line install, Windows PowerShell 5+) |
+| `scripts/bootstrap.py` | The dumb-install bootstrap (one-line install, all platforms) |
 | `scripts/megaplan.py` | Unified CLI runner (`init`, `check`, `status`, `selftest`) |
 | `scripts/compile_spec.py` | Compile a B-item into `SPEC.md` |
 | `scripts/validate_backlog.py` | Verify backlog integrity and cycle sync |

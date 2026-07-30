@@ -1,48 +1,38 @@
 #!/usr/bin/env python3
-"""Dumb-install bootstrap for the Megaplan framework.
+"""Dumb-install bootstrap for the Megaplan framework (Python 3.10+ and git).
 
-A user runs:
+    curl -sSL .../megaplan/main/scripts/bootstrap.py | python3 -
 
-    curl -sSL https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/bootstrap.py | python3
-
-The script resolves the latest version (or honors --ref), downloads the
-framework archive, lays out the files into the user's project, installs
-the pre-commit hook, and runs a self-test. Re-runs are idempotent:
-existing files are skipped (with a warning); --force overwrites.
-
-This file lives only in the framework repo. It is fetched by URL and is
-NOT laid out into the user's project — the user always gets the latest
-version by re-pasting the same one-liner.
+Shallow-clones the framework at the requested ref, lays the files out, installs
+the pre-commit hook, self-tests. Re-runs skip existing files; --force overwrites.
+This file lives only in the framework repo — it is fetched by URL, never laid out.
 """
 import argparse
-import io
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
 REPO_OWNER = "Gamebreack"
 REPO_NAME = "megaplan"
-GITHUB_API_LATEST = (
-    f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases/latest"
+REPO_URL = f"https://github.com/{REPO_OWNER}/{REPO_NAME}.git"
+
+GIT_MISSING_MSG = (
+    "Error: `git` was not found on PATH. Megaplan's bootstrap installs by "
+    "cloning the framework repo; install git (or pass --from-local PATH to "
+    "use a checkout you already have)."
 )
-GITHUB_TARBALL_TAG = (
-    f"https://github.com/{REPO_OWNER}/{REPO_NAME}/archive/refs/tags/{{version}}.tar.gz"
-)
-GITHUB_TARBALL_BRANCH = (
-    f"https://github.com/{REPO_OWNER}/{REPO_NAME}/archive/refs/heads/{{branch}}.tar.gz?ref_type=branch"
+WITH_WIKI_REMOVED_MSG = (
+    "Error: --with-wiki was removed. The AI wiki is now an optional add-on at "
+    "contrib/wiki/ in the megaplan repo; copy it in by hand if you want it."
 )
 
-# Files the bootstrap copies from the framework source to the user project.
-# Each entry: (source_path_in_framework, dest_path_in_project).
+# (source_path_in_framework, dest_path_in_project)
 LAYOUT = [
     ("AGENTS.md", "AGENTS.md"),
     ("docs/methodology.md", "docs/megaplan/methodology.md"),
@@ -52,13 +42,7 @@ LAYOUT = [
     ("templates/backlog-item.md", "docs/megaplan/backlog-items/_template.md"),
     ("templates/adr.md", "docs/megaplan/adr/_template.md"),
 ]
-
-WITH_WIKI_REMOVED_MSG = (
-    "Error: --with-wiki was removed. The AI wiki is now an optional add-on at "
-    "contrib/wiki/ in the megaplan repo; copy it in by hand if you want it."
-)
-
-# Framework scripts, all under scripts/megaplan/ in the user's project.
+# Framework scripts, all under scripts/megaplan/ in the project.
 SCRIPT_FILES = [
     "_mdparse.py",
     "compile_spec.py",
@@ -68,451 +52,243 @@ SCRIPT_FILES = [
     "megaplan.py",
     "bootstrap.py",
 ]
+MANIFEST_REL = ("docs", "megaplan", ".integrity-manifest.json")
 
-
-# Strict semver tag pattern: v1.2.3, v1.2.3-rc1, v1.2.3-alpha.1
-# Does NOT match v2.0.0-fix (no digit in pre-release) or v1 (major-only).
+# Strict semver tag: v1.2.3, v1.2.3-rc1. Not v2.0.0-fix, not v1.
 _TAG_RE = re.compile(r"^v\d+\.\d+\.\d+(-[A-Za-z0-9.]*[0-9][A-Za-z0-9.]*)?$")
+_TEXT_EXTENSIONS = {".md", ".py"}
 
-
-def _safe_extractall(tar, dest):
-    """Extract *all* members from *tar* into *dest*, rejecting unsafe paths.
-
-    Raises ``ValueError`` with the offending member name if:
-    - the member's name is an absolute path,
-    - the member's name escapes *dest* via ``..``, or
-    - a symlink member's target escapes *dest*.
-    """
-    dest = os.path.realpath(dest)
-    for member in tar.getmembers():
-        if os.path.isabs(member.name):
-            raise ValueError(f"member {member.name!r} has absolute path")
-        target = os.path.realpath(os.path.join(dest, member.name))
-        if not target.startswith(dest + os.sep) and target != dest:
-            raise ValueError(f"member {member.name!r} escapes dest via path traversal")
-        if member.issym() or member.islnk():
-            link = member.linkname
-            if os.path.isabs(link):
-                raise ValueError(f"symlink {member.name!r} has absolute target")
-            link_dir = os.path.dirname(os.path.join(dest, member.name))
-            resolved = os.path.realpath(os.path.join(link_dir, link))
-            if not resolved.startswith(dest + os.sep) and resolved != dest:
-                raise ValueError(f"symlink {member.name!r} escapes dest")
-    tar.extractall(path=dest)
-
-
-def _pax_global_header_toplevel(tar):
-    """Return the top-level directory name, skipping pax extension headers."""
-    for member in tar.getmembers():
-        if member.name in ("pax_global_header",):
-            continue
-        if member.type == tarfile.XHDTYPE:
-            continue
-        if "/" in member.name:
-            return member.name.split("/")[0]
-    raise ValueError("no top-level directory found in archive")
-
-
-# --------------------------------------------------------------------------- #
-# Version resolution + download
-# --------------------------------------------------------------------------- #
-
-
-def _http_get(url, timeout=30):
-    """Read a URL into bytes. Raises OSError on failure."""
-    with urllib.request.urlopen(url, timeout=timeout) as resp:
-        return resp.read()
-
-
-def resolve_latest_version(ref=None):
-    """Return the version ref to use for the install.
-
-    - If `ref` is given, return it directly without any network call.
-    - Otherwise, call the GitHub Releases API to find the latest tag.
-    - Fall back to "main" on any failure, with a warning to stderr.
-    """
-    if ref:
-        return ref
-    try:
-        data = json.loads(_http_get(GITHUB_API_LATEST).decode("utf-8"))
-        tag = data.get("tag_name")
-        if tag:
-            return tag
-        print(
-            "warning: GitHub Releases API returned no tag_name; "
-            "falling back to main",
-            file=sys.stderr,
-        )
-        return "main"
-    except Exception as e:
-        print(
-            f"warning: could not reach GitHub Releases API ({e}); "
-            "falling back to main",
-            file=sys.stderr,
-        )
-        return "main"
-
-
-def _tarball_url_for(ref):
-    """Return the GitHub archive URL for a tag or branch ref.
-
-    Strict classification: ``_TAG_RE`` matches → tag URL; otherwise branch.
-    The ref is URL-quoted before interpolation.
-    """
-    quoted = urllib.parse.quote(ref, safe="")
-    if _TAG_RE.match(ref):
-        return GITHUB_TARBALL_TAG.format(version=quoted)
-    return GITHUB_TARBALL_BRANCH.format(branch=quoted)
-
-
-def download_framework(version, dest):
-    """Download the framework archive for `version` and extract to `dest`.
-
-    Returns the path to the extracted top-level directory.
-    """
-    url = _tarball_url_for(version)
-    try:
-        raw = _http_get(url)
-    except urllib.error.HTTPError as e:
-        print(
-            f"Error: HTTP {e.code} while downloading {url}",
-            file=sys.stderr,
-        )
-        raise RuntimeError(f"HTTP {e.code} downloading {url}") from e
-    os.makedirs(dest, exist_ok=True)
-    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tar:
-        members = tar.getmembers()
-        if not members:
-            raise RuntimeError(f"empty archive from {url}")
-        top = _pax_global_header_toplevel(tar)
-        _safe_extractall(tar, dest)
-    return os.path.join(dest, top)
-
-
-# --------------------------------------------------------------------------- #
-# Path rewriting for user-project layout
-# --------------------------------------------------------------------------- #
-
-# Substitution table: translates framework-repo paths to user-project paths
-# inside text files that the bootstrap lays out.
+# Framework-repo path -> project path, applied inside laid-out text files.
+# Every relocating LAYOUT entry is a rewrite; these are the extras.
 USER_PROJECT_PATH_REWRITES = [
     ("scripts/", "scripts/megaplan/"),
-    ("docs/methodology.md", "docs/megaplan/methodology.md"),
     ("references/methodology.md", "docs/megaplan/methodology.md"),
-    ("templates/megaplan.md", "docs/megaplan/megaplan.md"),
-    ("templates/backlog.md", "docs/megaplan/backlog.md"),
-    ("templates/glossary.md", "docs/megaplan/glossary.md"),
-    ("templates/backlog-item.md", "docs/megaplan/backlog-items/_template.md"),
-    ("templates/adr.md", "docs/megaplan/adr/_template.md"),
-    ("examples/simple-todo-api/", "https://github.com/Gamebreack/megaplan/tree/main/examples/simple-todo-api/"),
-]
+    ("examples/simple-todo-api/", f"https://github.com/{REPO_OWNER}/{REPO_NAME}/tree/main/examples/simple-todo-api/"),
+] + [(s, d) for s, d in LAYOUT if s != d]
 
+
+# --- clone -------------------------------------------------------------------
+
+def git_available():
+    """True when a `git` executable is on PATH."""
+    return shutil.which("git") is not None
+
+
+def _run_git(args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, timeout=300)
+
+
+def _version_key(tag):
+    """Sort key for a `_TAG_RE` tag; a release sorts above its pre-releases."""
+    core, _, pre = tag[1:].partition("-")
+    return (tuple(int(n) for n in core.split(".")), 0 if pre else 1, pre)
+
+
+def resolve_default_ref(url=REPO_URL):
+    """Newest semver tag at `url`, or None meaning "git picks the default branch".
+
+    Any failure (no network, no tags) degrades to None with a warning.
+    """
+    result = _run_git(["ls-remote", "--tags", "--refs", url])
+    if result.returncode != 0:
+        print(
+            "warning: could not list remote tags "
+            f"({result.stderr.strip() or 'git ls-remote failed'}); "
+            "using the default branch",
+            file=sys.stderr,
+        )
+        return None
+    tags = [
+        t
+        for t in (
+            ln.partition("\t")[2].strip().removeprefix("refs/tags/")
+            for ln in result.stdout.splitlines()
+        )
+        if _TAG_RE.match(t)
+    ]
+    return max(tags, key=_version_key) if tags else None
+
+
+def clone_framework(dest, ref=None, url=REPO_URL):
+    """Shallow-clone `url` at `ref` into `dest`; returns `dest`.
+
+    `ref` goes to `--branch`, which accepts tags and branches alike.
+    """
+    args = ["clone", "--depth", "1", "--quiet"]
+    if ref:
+        args += ["--branch", ref]
+    result = _run_git([*args, url, str(dest)])
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"git clone failed (rc={result.returncode}): "
+            f"{result.stderr.strip() or 'no stderr'}"
+        )
+    return str(dest)
+
+
+# --- path rewriting + copy ---------------------------------------------------
 
 class PathRewriter:
-    """Rewrites paths in text content using longest-match-first substitutions.
+    """Longest-match-first path substitution over text content.
 
-    Each substitution (from_path → to_path) is applied as a regex with a
-    negative lookahead that prevents double substitution: the from_path is
-    only matched when it is NOT followed by the suffix of to_path that
-    extends beyond from_path.
-
-    Substitutions are sorted by from_path length descending so that more
-    specific (longer) patterns match before shorter directory prefixes.
+    Each rule carries a negative lookahead for the part of `to_path` that
+    extends past `from_path`, so applying a rule twice is a no-op.
     """
 
     def __init__(self, substitutions):
-        # Sort by length descending for longest-match-first
-        sorted_subs = sorted(substitutions, key=lambda x: len(x[0]), reverse=True)
         self._rules = []
-        for from_path, to_path in sorted_subs:
-            if not from_path:
+        for frm, to in sorted(substitutions, key=lambda x: len(x[0]), reverse=True):
+            if not frm:
                 continue
-            if len(from_path) <= len(to_path):
-                # Build a pattern with negative lookahead: match from_path
-                # only when NOT followed by the part of to_path that extends
-                # beyond from_path (prevents double-substitution).
-                suffix = to_path[len(from_path):]
-                if suffix:
-                    pattern = re.escape(from_path) + r"(?!" + re.escape(suffix) + r")"
-                else:
-                    pattern = re.escape(from_path)
-            else:
-                pattern = re.escape(from_path)
-            self._rules.append((re.compile(pattern), to_path))
+            suffix = to[len(frm):] if len(frm) <= len(to) else ""
+            pattern = re.escape(frm) + (r"(?!" + re.escape(suffix) + r")" if suffix else "")
+            self._rules.append((re.compile(pattern), to))
 
     def rewrite(self, text):
-        """Apply all substitutions to *text*, longest-match first."""
-        result = text
-        for compiled, to_path in self._rules:
-            result = compiled.sub(to_path, result)
-        return result
+        for compiled, to in self._rules:
+            text = compiled.sub(to, text)
+        return text
 
 
-_TEXT_EXTENSIONS = {".md", ".py"}
+def _sha256(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
 
 
-def _is_text_file(filepath):
-    """Return True if *filepath* should be content-transformed."""
-    _, ext = os.path.splitext(filepath)
-    return ext.lower() in _TEXT_EXTENSIONS
+def _copy_file(src, dst, rewriter=None, *, force):
+    """Copy `src` to `dst`, rewriting paths in text content when `rewriter`.
 
-
-def _copy_file(src, dst, *, force):
-    """Copy src to dst, creating parent dirs. Skip if dst exists and not force.
-
-    Returns True if written, False if skipped.
+    Returns True if written, False if skipped (dst exists and not force).
     """
     if os.path.exists(dst) and not force:
         return False
     if os.path.exists(dst) and os.path.realpath(src) == os.path.realpath(dst):
         return True
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    shutil.copy2(src, dst)
-    return True
-
-
-def _copy_file_with_transform(src, dst, rewriter, *, force):
-    """Copy src to dst, applying *rewriter* to the text content.
-
-    Reads the source as text, runs through ``rewriter.rewrite()``,
-    and writes the transformed content to *dst*. Skips if *dst* exists
-    and *force* is False.
-
-    Returns True if written, False if skipped.
-    """
-    if os.path.exists(dst) and not force:
-        return False
-    if os.path.exists(dst) and os.path.realpath(src) == os.path.realpath(dst):
+    if rewriter is None or os.path.splitext(src)[1].lower() not in _TEXT_EXTENSIONS:
+        shutil.copy2(src, dst)
         return True
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(src, "r", encoding="utf-8") as f:
-        content = f.read()
-    content = rewriter.rewrite(content)
+        content = rewriter.rewrite(f.read())
     with open(dst, "w", encoding="utf-8") as f:
         f.write(content)
-    # Preserve executable and other mode bits from the source.
     try:
-        shutil.copymode(src, dst)
+        shutil.copymode(src, dst)  # preserve the executable bit
     except OSError:
         pass
     return True
 
 
-def _write_integrity_manifest(
-    project_dir, results, force, framework_root=None, pre_copy_hashes=None
-):
-    """Write (or update) the integrity manifest for laid-out files.
+# --- integrity manifest ------------------------------------------------------
 
-    The manifest lives at ``docs/megaplan/.integrity-manifest.json`` with
-    structure ``{"files": {relpath: sha256}, "hook": {...}}``.
+def _write_integrity_manifest(project_dir, results, force, framework_root=None):
+    """Write `docs/megaplan/.integrity-manifest.json`: `{files: {}, hook: {}}`.
 
-    When *project_dir == framework_root* (the dogfood case), the manifest
-    is intentionally **not** written — the framework's own files are outside
-    the install manifest scope.
+    Nothing is written when `project_dir` IS `framework_root` (the dogfood
+    case) — the framework's own files are outside install-manifest scope.
     """
     if framework_root is not None and os.path.realpath(project_dir) == os.path.realpath(
         framework_root
     ):
-        return  # dogfood — no manifest for the framework's own files
-
-    import hashlib
-    import json
-
-    manifest_path = os.path.join(
-        project_dir, "docs", "megaplan", ".integrity-manifest.json"
-    )
-
-    # Load existing manifest when not force-overwriting.
-    existing_files = {}
-    existing_hook = {}
+        return
+    manifest_path = os.path.join(project_dir, *MANIFEST_REL)
+    files, hook = {}, {}
     if not force and os.path.exists(manifest_path):
         try:
             with open(manifest_path, "r") as f:
                 existing = json.load(f)
-            existing_files = existing.get("files", {})
-            existing_hook = existing.get("hook", {})
+            files, hook = existing.get("files", {}), existing.get("hook", {})
         except (json.JSONDecodeError, OSError):
             pass
-
-    # Compute hashes for all laid-out files (both "written" and "skipped").
-    # For all files on disk post-copy, record their actual SHA-256.
     for dst_path, status in results:
         if status in ("written", "skipped") and os.path.exists(dst_path):
-            relpath = os.path.relpath(dst_path, project_dir)
-            sha = hashlib.sha256(open(dst_path, "rb").read()).hexdigest()
-            existing_files[relpath] = sha
-
-    manifest = {"files": existing_files, "hook": existing_hook}
-
-    # Don't write an empty manifest when nothing was written and no manifest
-    # existed before (e.g., re-run with --force=False where all files are
-    # skipped and the manifest was deleted).
-    if not manifest["files"] and not manifest["hook"] and not os.path.exists(manifest_path):
+            files[os.path.relpath(dst_path, project_dir)] = _sha256(dst_path)
+    # Never create an empty manifest where none existed, so that a *deleted*
+    # manifest keeps surfacing as a self-test failure on a non-force re-run.
+    if not files and not hook and not os.path.exists(manifest_path):
         return
-
     os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
     with open(manifest_path, "w") as f:
-        json.dump(manifest, f, indent=2)
+        json.dump({"files": files, "hook": hook}, f, indent=2)
 
 
 def _update_manifest_hook_hash(project_dir, hook_path):
-    """Update the integrity manifest with the SHA-256 of an installed hook."""
-    import hashlib
-    import json
-
-    manifest_path = os.path.join(
-        project_dir, "docs", "megaplan", ".integrity-manifest.json"
-    )
+    """Record an installed hook's SHA-256 in the integrity manifest."""
+    manifest_path = os.path.join(project_dir, *MANIFEST_REL)
     if not os.path.exists(manifest_path):
-        return  # no manifest yet — nothing to update
-
+        return
     try:
         with open(manifest_path, "r") as f:
             manifest = json.load(f)
     except (json.JSONDecodeError, OSError):
         manifest = {"files": {}}
-
     manifest.setdefault("hook", {})
     if os.path.exists(hook_path):
-        hook_name = os.path.basename(hook_path)
-        sha = hashlib.sha256(open(hook_path, "rb").read()).hexdigest()
-        manifest["hook"][hook_name] = sha
-
+        manifest["hook"][os.path.basename(hook_path)] = _sha256(hook_path)
     with open(manifest_path, "w") as f:
         json.dump(manifest, f, indent=2)
 
 
+# --- lay-out -----------------------------------------------------------------
+
 def lay_out_framework(src, project_dir, *, force=False, framework_root=None):
-    """Copy the framework files from `src` into `project_dir`.
+    """Copy the framework from `src` into `project_dir`.
 
-    When *project_dir* differs from *framework_root* (detected via
-    ``os.path.realpath`` comparison), text files (``.md``, ``.py``) are
-    content-transformed through `PathRewriter` to rewrite framework-repo
-    path references into user-project layout paths (e.g.,
-    ``scripts/verify_workflow.py`` → ``scripts/megaplan/verify_workflow.py``).
-
-    When *project_dir* **is** *framework_root* (dogfooding or testing),
-    files are copied byte-for-byte without transformation.
-
-    Parameters
-    ----------
-    src : str
-        Path to the framework source directory.
-    project_dir : str
-        Path to the target project directory.
-    force : bool
-        Overwrite existing files.
-    framework_root : str or None
-        The framework repo root directory. When the project IS the framework,
-        skip transformation. Defaults to the directory containing
-        ``scripts/bootstrap.py``.
-
-    Returns a list of (path, status) where status is "written", "skipped",
-    or "missing".
+    Text files go through `PathRewriter` unless `project_dir` IS
+    `framework_root` (dogfooding), where the copy is byte-for-byte.
+    Returns [(path, "written"|"skipped"|"missing")].
     """
     if framework_root is None:
         framework_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    same_repo = os.path.realpath(project_dir) == os.path.realpath(framework_root)
+    rewriter = None if same_repo else PathRewriter(USER_PROJECT_PATH_REWRITES)
 
-    # Self-detection: when the destination IS the framework repo, skip
-    # path transformation (the framework's own paths are already correct).
-    skip_transform = os.path.realpath(project_dir) == os.path.realpath(framework_root)
-
-    rewriter = None
-    if not skip_transform:
-        rewriter = PathRewriter(USER_PROJECT_PATH_REWRITES)
-
-    # Capture hashes of existing files *before* the copy loop, so that
-    # the integrity manifest records the user's content when --force
-    # overwrites a file.
-    import hashlib as _hashlib
-
-    pre_copy_hashes = {}
-    layouts = list(LAYOUT)
-    for src_rel, dst_rel in layouts:
-        dst_path = os.path.join(project_dir, dst_rel)
-        if os.path.exists(dst_path):
-            pre_copy_hashes[dst_path] = _hashlib.sha256(
-                open(dst_path, "rb").read()
-            ).hexdigest()
-    for fname in SCRIPT_FILES:
-        dst_path = os.path.join(project_dir, "scripts", "megaplan", fname)
-        if os.path.exists(dst_path):
-            pre_copy_hashes[dst_path] = _hashlib.sha256(
-                open(dst_path, "rb").read()
-            ).hexdigest()
-
+    plan = list(LAYOUT) + [
+        (f"scripts/{f}", os.path.join("scripts", "megaplan", f)) for f in SCRIPT_FILES
+    ]
     results = []
-    for src_rel, dst_rel in layouts:
-        src_path = os.path.join(src, src_rel)
-        dst_path = os.path.join(project_dir, dst_rel)
+    for src_rel, dst_rel in plan:
+        src_path, dst_path = os.path.join(src, src_rel), os.path.join(project_dir, dst_rel)
         if not os.path.exists(src_path):
             results.append((dst_path, "missing"))
             print(f"Warning: missing source file: {src_rel}", file=sys.stderr)
             continue
-        if rewriter and _is_text_file(src_path):
-            written = _copy_file_with_transform(src_path, dst_path, rewriter, force=force)
-        else:
-            written = _copy_file(src_path, dst_path, force=force)
+        written = _copy_file(src_path, dst_path, rewriter, force=force)
         results.append((dst_path, "written" if written else "skipped"))
 
-    # Scripts go under scripts/megaplan/ in the user's project.
-    scripts_dst = os.path.join(project_dir, "scripts", "megaplan")
-    for fname in SCRIPT_FILES:
-        src_path = os.path.join(src, "scripts", fname)
-        dst_path = os.path.join(scripts_dst, fname)
-        if not os.path.exists(src_path):
-            results.append((dst_path, "missing"))
-            print(f"Warning: missing source file: scripts/{fname}", file=sys.stderr)
-            continue
-        if rewriter and _is_text_file(src_path):
-            written = _copy_file_with_transform(src_path, dst_path, rewriter, force=force)
-        else:
-            written = _copy_file(src_path, dst_path, force=force)
-        results.append((dst_path, "written" if written else "skipped"))
-
-    # Ensure SPEC.md is added to target project .gitignore
-    gitignore_path = os.path.join(project_dir, ".gitignore")
-    spec_entry = "SPEC.md"
-    if os.path.exists(gitignore_path):
-        with open(gitignore_path, "r", encoding="utf-8") as f:
-            gi_lines = [line.strip() for line in f.read().splitlines()]
-        if spec_entry not in gi_lines:
-            with open(gitignore_path, "a", encoding="utf-8") as f:
-                f.write(f"\n{spec_entry}\n")
-            print("Notice: Added SPEC.md to .gitignore")
-    else:
-        with open(gitignore_path, "w", encoding="utf-8") as f:
-            f.write(f"{spec_entry}\n")
-        print("Notice: Created .gitignore with SPEC.md")
-
-    # Write integrity manifest only when at least one file was actually copied
-    # (first lay-out or --force).  On a non-force re-lay-out with nothing written,
-    # the existing manifest is left intact so deletions (e.g., the B4 scenario
-    # "delete manifest then re-run bootstrap") surface as a self-test failure.
-    any_written = any(status == "written" for _, status in results)
-    if any_written:
-        _write_integrity_manifest(
-            project_dir, results, force, framework_root, pre_copy_hashes
-        )
-
+    _ensure_spec_gitignored(project_dir)
+    if any(status == "written" for _, status in results):
+        _write_integrity_manifest(project_dir, results, force, framework_root)
     return results
 
 
-# --------------------------------------------------------------------------- #
-# Pre-commit hook install + self-test
-# --------------------------------------------------------------------------- #
+def _ensure_spec_gitignored(project_dir):
+    """Add a `SPEC.md` line to `.gitignore`, matching whole lines only.
 
+    Whole-line matching is deliberate: `# comment SPEC.md` and `!SPEC.md` must
+    not be mistaken for an existing ignore rule.
+    """
+    gitignore_path = os.path.join(project_dir, ".gitignore")
+    if not os.path.exists(gitignore_path):
+        with open(gitignore_path, "w", encoding="utf-8") as f:
+            f.write("SPEC.md\n")
+        print("Notice: Created .gitignore with SPEC.md")
+        return
+    with open(gitignore_path, "r", encoding="utf-8") as f:
+        lines = [line.strip() for line in f.read().splitlines()]
+    if "SPEC.md" not in lines:
+        with open(gitignore_path, "a", encoding="utf-8") as f:
+            f.write("\nSPEC.md\n")
+        print("Notice: Added SPEC.md to .gitignore")
+
+
+# --- hook install + self-test ------------------------------------------------
 
 def install_pre_commit_hook(project_dir, *, force=False):
-    """Install the pre-commit hook in `project_dir`.
+    """Install the pre-commit hook via the laid-out `setup_hooks.py`.
 
-    Invokes the laid-out `scripts/megaplan/setup_hooks.py` with the
-    appropriate flags. If the hook already exists and `force` is False,
-    the existing hook is preserved (the user may have customized it).
-    Returns the path to the installed (or existing) hook.
-
-    Ensures ``.git/hooks/`` exists before delegating to ``setup_hooks.py``,
-    and updates the integrity manifest with the hook's SHA-256 after install.
+    An existing hook is preserved unless `force` (the user may have
+    customised it). Returns the hook path either way.
     """
     setup_hooks = os.path.join(project_dir, "scripts", "megaplan", "setup_hooks.py")
     if not os.path.exists(setup_hooks):
@@ -521,31 +297,21 @@ def install_pre_commit_hook(project_dir, *, force=False):
         )
     hook_target = Path(project_dir) / ".git" / "hooks" / "pre-commit"
     if hook_target.exists() and not force:
-        # Record the hash of the existing hook in the manifest.
         _update_manifest_hook_hash(str(project_dir), str(hook_target))
-        return hook_target  # preserve the user's existing hook
-
-    # Ensure .git/hooks/ exists before calling setup_hooks.py.
-    git_hooks_dir = os.path.join(project_dir, ".git", "hooks")
-    os.makedirs(git_hooks_dir, exist_ok=True)
-
-    args = [sys.executable, setup_hooks]
-    if force:
-        args.append("--yes")
+        return hook_target
+    os.makedirs(os.path.join(project_dir, ".git", "hooks"), exist_ok=True)
+    args = [sys.executable, setup_hooks] + (["--yes"] if force else [])
     result = subprocess.run(args, cwd=project_dir, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(
             f"setup_hooks.py failed (rc={result.returncode}): {result.stderr}"
         )
-
-    # Record the installed hook's hash in the integrity manifest.
     _update_manifest_hook_hash(str(project_dir), str(hook_target))
-
     return hook_target
 
 
 def self_test(project_dir):
-    """Run `verify_workflow.py --selftest` in `project_dir`. Returns True on success."""
+    """Run `verify_workflow.py --selftest` in `project_dir`."""
     verify = os.path.join(project_dir, "scripts", "megaplan", "verify_workflow.py")
     if not os.path.exists(verify):
         print(f"self-test: {verify} not found", file=sys.stderr)
@@ -560,59 +326,36 @@ def self_test(project_dir):
     return result.returncode == 0
 
 
-# --------------------------------------------------------------------------- #
-# Main
-# --------------------------------------------------------------------------- #
+# --- main --------------------------------------------------------------------
+
+def _parse_args():
+    p = argparse.ArgumentParser(
+        description="Bootstrap a project with the Megaplan framework"
+    )
+    p.add_argument("--ref", help="Version to install. Passed to `git clone --branch`, "
+                                "so tags and branches both work. Default: newest "
+                                "semver tag, else the repo's default branch.")
+    p.add_argument("--project-dir", default=os.getcwd(),
+                   help="Directory to install into (default: current).")
+    p.add_argument("--with-wiki", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--force", action="store_true",
+                   help="Overwrite existing files (default: skip).")
+    p.add_argument("--from-local",
+                   help="Install from a local checkout instead of cloning.")
+    p.add_argument("--skip-self-test", action="store_true",
+                   help="Skip the self-test at the end (not recommended).")
+    p.add_argument("--skip-hook", action="store_true",
+                   help="Skip the pre-commit hook install.")
+    return p.parse_args()
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Bootstrap a project with the Megaplan framework"
-    )
-    parser.add_argument(
-        "--ref",
-        help="Pin a specific version (tag like v2.0.0, or branch like main). "
-        "Default: latest release tag, falling back to main.",
-    )
-    parser.add_argument(
-        "--project-dir",
-        default=os.getcwd(),
-        help="The project directory to install into (default: current directory).",
-    )
-    parser.add_argument(
-        "--with-wiki",
-        action="store_true",
-        help=argparse.SUPPRESS,  # removed; errors with a pointer to contrib/wiki/
-    )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Overwrite existing files. Default: skip existing files.",
-    )
-    parser.add_argument(
-        "--from-local",
-        help="Use a local path as the framework source instead of downloading. "
-        "Useful for testing and local development.",
-    )
-    parser.add_argument(
-        "--skip-self-test",
-        action="store_true",
-        help="Skip the self-test at the end (not recommended).",
-    )
-    parser.add_argument(
-        "--skip-hook",
-        action="store_true",
-        help="Skip the pre-commit hook install.",
-    )
-    args = parser.parse_args()
-
+    args = _parse_args()
     if args.with_wiki:
         print(WITH_WIKI_REMOVED_MSG, file=sys.stderr)
         return 1
 
     project_dir = os.path.abspath(args.project_dir)
-
-    # Sanity: project must be a git repo (the pre-commit hook needs .git/).
     if not args.skip_hook and not os.path.isdir(os.path.join(project_dir, ".git")):
         print(
             f"Error: {project_dir} is not a git repository (no .git/ directory).",
@@ -622,41 +365,38 @@ def main():
         )
         return 1
 
-    # 1. Resolve version — short-circuit for --from-local without --ref.
-    if args.from_local and args.ref is None:
-        version = "local"
-    else:
-        version = resolve_latest_version(args.ref)
-    print(f"Megaplan bootstrap: version {version}")
-
-    # 2. Get the framework source.
+    # A local source needs neither git nor the network.
     if args.from_local:
         src = os.path.abspath(args.from_local)
         if not os.path.isdir(src):
             print(f"Error: --from-local path is not a directory: {src}", file=sys.stderr)
             return 1
-    else:
-        with tempfile.TemporaryDirectory() as tmp:
-            try:
-                extracted = download_framework(version, tmp)
-            except RuntimeError as e:
-                print(f"Error: {e}", file=sys.stderr)
-                return 1
-            src = extracted
-            return _do_install(src, project_dir, version, args)
+        version = args.ref or "local"
+        print(f"Megaplan bootstrap: version {version}")
+        return _do_install(src, project_dir, version, args)
 
-    return _do_install(src, project_dir, version, args)
+    if not git_available():
+        print(GIT_MISSING_MSG, file=sys.stderr)
+        return 1
+    ref = args.ref or resolve_default_ref()
+    version = ref or "default branch"
+    print(f"Megaplan bootstrap: version {version}")
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            src = clone_framework(os.path.join(tmp, "megaplan"), ref=ref)
+        except RuntimeError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 1
+        return _do_install(src, project_dir, version, args)
 
 
 def _do_install(src, project_dir, version, args):
-    """Run the lay-out, hook install, and self-test. Returns process exit code."""
-    # 3. Lay out.
+    """Lay out, install the hook, self-test. Returns a process exit code."""
     results = lay_out_framework(src, project_dir, force=args.force)
     written = sum(1 for _, s in results if s == "written")
     skipped = sum(1 for _, s in results if s == "skipped")
     print(f"Lay-out: {written} files written, {skipped} skipped.")
 
-    # 4. Install hook.
     if not args.skip_hook:
         try:
             install_pre_commit_hook(project_dir, force=args.force)
@@ -664,7 +404,6 @@ def _do_install(src, project_dir, version, args):
         except Exception as e:
             print(f"Warning: hook install failed: {e}", file=sys.stderr)
 
-    # 5. Self-test.
     self_test_ok = True
     if not args.skip_self_test:
         if self_test(project_dir):

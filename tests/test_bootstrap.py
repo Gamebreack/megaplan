@@ -1,11 +1,9 @@
 """Tests for `scripts/bootstrap.py` (dumb-install bootstrap)."""
-import io
 import json
 import os
 import sys
-import tarfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -15,6 +13,8 @@ sys.path.append(
 )
 
 bootstrap = pytest.importorskip("bootstrap")  # red: skip until bootstrap.py exists
+
+REPO_ROOT = Path(__file__).parent.parent
 
 
 # --------------------------------------------------------------------------- #
@@ -84,57 +84,6 @@ def project_dir(tmp_path):
     (proj / ".git").mkdir()
     (proj / ".git" / "hooks").mkdir()
     return proj
-
-
-def _make_tarball(src_dir, version):
-    """Create an in-memory tar.gz of `src_dir` named for `version`."""
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-        # The GitHub archive puts everything under a top-level dir named like
-        # "megaplan-VERSION". Mirror that.
-        arcname_prefix = f"megaplan-{version}"
-        for root, _, files in os.walk(src_dir):
-            for f in files:
-                full = os.path.join(root, f)
-                rel = os.path.relpath(full, src_dir)
-                tar.add(full, arcname=os.path.join(arcname_prefix, rel))
-    buf.seek(0)
-    return buf
-
-
-# --------------------------------------------------------------------------- #
-# Version resolution
-# --------------------------------------------------------------------------- #
-
-
-def test_resolve_latest_version_default():
-    """No --ref, mocked GitHub API returns v2.0.0 → returns v2.0.0."""
-    fake_response = MagicMock()
-    fake_response.read.return_value = json.dumps({"tag_name": "v2.0.0"}).encode()
-    fake_response.__enter__ = lambda s: s
-    fake_response.__exit__ = lambda s, *a: None
-    with patch("urllib.request.urlopen", return_value=fake_response):
-        v = bootstrap.resolve_latest_version()
-    assert v == "v2.0.0"
-
-
-def test_resolve_latest_version_pinned():
-    """--ref v1.5.0 → returns v1.5.0 without calling the API."""
-    with patch("urllib.request.urlopen") as mock_urlopen:
-        v = bootstrap.resolve_latest_version(ref="v1.5.0")
-    assert v == "v1.5.0"
-    mock_urlopen.assert_not_called()
-
-
-def test_resolve_latest_version_api_fallback(capsys):
-    """API call raises (network down) → falls back to 'main' with a warning."""
-    def raise_urlopen(*args, **kwargs):
-        raise OSError("network down")
-    with patch("urllib.request.urlopen", side_effect=raise_urlopen):
-        v = bootstrap.resolve_latest_version()
-    assert v == "main"
-    captured = capsys.readouterr()
-    assert "warning" in captured.err.lower() or "fallback" in captured.err.lower()
 
 
 # --------------------------------------------------------------------------- #
@@ -273,177 +222,6 @@ def test_no_git_errors(framework_src, tmp_path, capsys):
     mock_urlopen.assert_not_called()
 
 
-def test_download_framework_extracts(framework_src, tmp_path):
-    """`download_framework` extracts the tarball to dest; contents match."""
-    buf = _make_tarball(framework_src, "v2.0.0")
-    fake_response = MagicMock()
-    fake_response.read = lambda: buf.getvalue()
-    fake_response.__enter__ = lambda s: s
-    fake_response.__exit__ = lambda s, *a: None
-    with patch("urllib.request.urlopen", return_value=fake_response):
-        extracted = bootstrap.download_framework("v2.0.0", str(tmp_path))
-    # The extracted dir contains AGENTS.md and templates/, matching the source.
-    from pathlib import Path
-    extracted_path = Path(extracted)
-    assert (extracted_path / "AGENTS.md").exists()
-    assert (extracted_path / "templates" / "megaplan.md").exists()
-
-
-# --------------------------------------------------------------------------- #
-# B1: tarball & download integrity
-# --------------------------------------------------------------------------- #
-
-
-def _make_tarball_with_member(member_factory):
-    """Build a tarball where each member is produced by `member_factory(name)`.
-
-    `member_factory` is a callable that takes a name and returns a
-    (data_bytes_or_None, tarinfo_override) tuple. The first member is
-    always a pax_global_header to mimic real GitHub tarballs.
-    """
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-        # Real GitHub tarballs include this pax extension member first.
-        pax = tarfile.TarInfo("pax_global_header")
-        pax.type = tarfile.XHDTYPE
-        pax.pax_headers = {"comment": ""}
-        tar.addfile(pax)
-        for name, data, override in member_factory:
-            info = tarfile.TarInfo(name)
-            if data is not None:
-                info.size = len(data)
-            for k, v in (override or {}).items():
-                setattr(info, k, v)
-            if data is not None:
-                tar.addfile(info, io.BytesIO(data))
-            else:
-                tar.addfile(info)
-    return buf.getvalue()
-
-
-def test_tarball_pax_global_header_handled(framework_src, tmp_path):
-    """Real GitHub tarballs have pax_global_header as the first member. Verify extraction finds the right top-level dir."""
-    def members():
-        yield "megaplan-v2.0.0/AGENTS.md", b"# Megaplan\n", None
-        yield "megaplan-v2.0.0/templates/megaplan.md", b"# Megaplan template\n", None
-    raw = _make_tarball_with_member(members())
-    fake_response = MagicMock()
-    fake_response.read = lambda: raw
-    fake_response.__enter__ = lambda s: s
-    fake_response.__exit__ = lambda s, *a: None
-    with patch("urllib.request.urlopen", return_value=fake_response):
-        extracted = bootstrap.download_framework("v2.0.0", str(tmp_path))
-    from pathlib import Path
-    extracted_path = Path(extracted)
-    assert extracted_path.name == "megaplan-v2.0.0", (
-        f"top-level dir should be megaplan-v2.0.0, got {extracted_path.name}"
-    )
-    assert (extracted_path / "AGENTS.md").exists()
-    assert (extracted_path / "templates" / "megaplan.md").exists()
-
-
-def test_tarfile_rejects_path_traversal(framework_src, tmp_path):
-    """Tarball with ../../etc/passwd entry is rejected."""
-    def members():
-        yield "megaplan-v2.0.0/AGENTS.md", b"# Megaplan\n", None
-        yield "megaplan-v2.0.0/../../etc/passwd", b"root:x:0:0::/root:/bin/sh\n", None
-    raw = _make_tarball_with_member(members())
-    fake_response = MagicMock()
-    fake_response.read = lambda: raw
-    fake_response.__enter__ = lambda s: s
-    fake_response.__exit__ = lambda s, *a: None
-    with patch("urllib.request.urlopen", return_value=fake_response):
-        with pytest.raises((ValueError, RuntimeError)):
-            bootstrap.download_framework("v2.0.0", str(tmp_path))
-
-
-def test_tarfile_rejects_absolute_path(framework_src, tmp_path):
-    """Tarball with /etc/passwd entry is rejected."""
-    def members():
-        yield "megaplan-v2.0.0/AGENTS.md", b"# Megaplan\n", None
-        yield "/etc/passwd", b"root:x:0:0::/root:/bin/sh\n", None
-    raw = _make_tarball_with_member(members())
-    fake_response = MagicMock()
-    fake_response.read = lambda: raw
-    fake_response.__enter__ = lambda s: s
-    fake_response.__exit__ = lambda s, *a: None
-    with patch("urllib.request.urlopen", return_value=fake_response):
-        with pytest.raises((ValueError, RuntimeError)):
-            bootstrap.download_framework("v2.0.0", str(tmp_path))
-
-
-def test_tarfile_rejects_symlink_escape(framework_src, tmp_path):
-    """Tarball with a symlink pointing outside dest is rejected."""
-    def members():
-        yield "megaplan-v2.0.0/AGENTS.md", b"# Megaplan\n", None
-        yield "megaplan-v2.0.0/escape", None, {
-            "type": tarfile.SYMTYPE, "linkname": "../../etc/passwd"
-        }
-    raw = _make_tarball_with_member(members())
-    fake_response = MagicMock()
-    fake_response.read = lambda: raw
-    fake_response.__enter__ = lambda s: s
-    fake_response.__exit__ = lambda s, *a: None
-    with patch("urllib.request.urlopen", return_value=fake_response):
-        with pytest.raises((ValueError, RuntimeError)):
-            bootstrap.download_framework("v2.0.0", str(tmp_path))
-
-
-def test_url_ref_quoted():
-    """ref with special chars is URL-quoted, not interpolated raw."""
-    url = bootstrap._tarball_url_for("main?x=1")
-    assert "?" in url
-    assert "%3F" in url
-    assert "x%3D1" in url
-    assert "main?x=1" not in url
-
-
-def test_branch_classification_strict():
-    """v2.0.0-fix is a branch (not a semver tag) — uses branch URL."""
-    url = bootstrap._tarball_url_for("v2.0.0-fix")
-    assert "/heads/v2.0.0-fix" in url, f"expected branch URL, got {url}"
-
-
-def test_branch_classification_prerelease():
-    """v2.0.0-rc1 is a semver pre-release — uses tag URL."""
-    url = bootstrap._tarball_url_for("v2.0.0-rc1")
-    assert "/tags/v2.0.0-rc1" in url, f"expected tag URL, got {url}"
-
-
-def test_from_local_no_network_when_no_ref(framework_src, project_dir, capsys):
-    """--from-local without --ref must not call urlopen."""
-    with patch("urllib.request.urlopen") as mock_urlopen:
-        with patch.object(sys, "argv", [
-            "bootstrap.py",
-            "--from-local", str(framework_src),
-            "--project-dir", str(project_dir),
-        ]):
-            rc = bootstrap.main()
-    assert rc == 0
-    mock_urlopen.assert_not_called()
-
-
-def test_http_error_surfaced(framework_src, project_dir, capsys):
-    """HTTPError from urlopen surfaces a friendly message and non-zero exit."""
-    import urllib.error
-    err = urllib.error.HTTPError(
-        "https://github.com/Gamebreack/megaplan/archive/refs/tags/v9.9.9.tar.gz",
-        404, "Not Found", {}, None,
-    )
-    with patch("urllib.request.urlopen", side_effect=err):
-        with patch.object(sys, "argv", [
-            "bootstrap.py",
-            "--ref", "v9.9.9",
-            "--project-dir", str(project_dir),
-            "--skip-hook",
-            "--skip-self-test",
-        ]):
-            rc = bootstrap.main()
-    assert rc != 0
-    captured = capsys.readouterr()
-    assert "v9.9.9" in captured.err or "404" in captured.err
-
-
 def test_missing_source_warns(framework_src, project_dir, capsys):
     """lay-out_framework with a missing source file records 'missing' and warns."""
     import os
@@ -456,38 +234,6 @@ def test_missing_source_warns(framework_src, project_dir, capsys):
     assert statuses.get("AGENTS.md") == "missing"
     captured = capsys.readouterr()
     assert "AGENTS.md" in captured.err
-
-
-def test_safe_extractall_raises_on_unsafe_archive(framework_src, tmp_path):
-    """Direct call to _safe_extractall rejects all four unsafe patterns."""
-    def make_with(members_iter):
-        return _make_tarball_with_member(members_iter)
-    # Path traversal
-    raw = make_with([
-        ("megaplan-v2.0.0/AGENTS.md", b"# Megaplan\n", None),
-        ("megaplan-v2.0.0/../../etc/passwd", b"x", None),
-    ])
-    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tar:
-        with pytest.raises(ValueError, match=r"escapes dest|path traversal|absolute"):
-            bootstrap._safe_extractall(tar, str(tmp_path))
-    # Absolute path
-    raw = make_with([
-        ("megaplan-v2.0.0/AGENTS.md", b"# Megaplan\n", None),
-        ("/etc/passwd", b"x", None),
-    ])
-    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tar:
-        with pytest.raises(ValueError, match=r"absolute path"):
-            bootstrap._safe_extractall(tar, str(tmp_path))
-    # Symlink escape
-    raw = make_with([
-        ("megaplan-v2.0.0/AGENTS.md", b"# Megaplan\n", None),
-        ("megaplan-v2.0.0/escape", None, {
-            "type": tarfile.SYMTYPE, "linkname": "../../etc/passwd"
-        }),
-    ])
-    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as tar:
-        with pytest.raises(ValueError, match=r"symlink"):
-            bootstrap._safe_extractall(tar, str(tmp_path))
 
 
 # --------------------------------------------------------------------------- #
@@ -640,113 +386,6 @@ def test_lay_out_idempotent_with_transformation(framework_repo, project_dir):
     assert first_agents == second_agents
 
 
-# --------------------------------------------------------------------------- #
-# B5: Windows support (bootstrap.ps1)
-# --------------------------------------------------------------------------- #
-
-
-PS1_PATH = Path(__file__).parent.parent / "scripts" / "bootstrap.ps1"
-PS1_README_QUICK_START_NEEDLE = "irm https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/bootstrap.ps1 | iex"
-
-
-def test_bootstrap_ps1_exists():
-    """scripts/bootstrap.ps1 exists."""
-    assert PS1_PATH.exists(), f"missing: {PS1_PATH}"
-
-
-def test_bootstrap_ps1_parsable():
-    """The PowerShell file is structurally sane: non-empty, has a param block, has at least one function."""
-    if not PS1_PATH.exists():
-        pytest.skip("bootstrap.ps1 does not exist yet (B5 implementation pending)")
-    content = PS1_PATH.read_text()
-    assert content.strip(), "bootstrap.ps1 is empty"
-    assert "param(" in content, "bootstrap.ps1 missing param() block"
-    assert "function " in content, "bootstrap.ps1 has no function definitions"
-
-
-def test_bootstrap_ps1_has_help():
-    """The script defines a Get-Help-compatible comment block at the top."""
-    if not PS1_PATH.exists():
-        pytest.skip("bootstrap.ps1 does not exist yet (B5 implementation pending)")
-    content = PS1_PATH.read_text()
-    # The first 20 lines should have a comment-based help block (lines starting with #)
-    head = "\n".join(content.splitlines()[:30])
-    help_lines = [ln for ln in head.splitlines() if ln.strip().startswith("#")]
-    assert len(help_lines) >= 3, (
-        f"bootstrap.ps1 should have a Get-Help comment block at the top; found {len(help_lines)} comment lines in the first 30 lines"
-    )
-
-
-def test_bootstrap_ps1_uses_irm_invoke_webrequest():
-    """The script uses Invoke-RestMethod or Invoke-WebRequest for HTTP, not curl.exe directly."""
-    if not PS1_PATH.exists():
-        pytest.skip("bootstrap.ps1 does not exist yet (B5 implementation pending)")
-    content = PS1_PATH.read_text()
-    assert "Invoke-RestMethod" in content or "Invoke-WebRequest" in content, (
-        "bootstrap.ps1 should use Invoke-RestMethod or Invoke-WebRequest, not bare curl.exe"
-    )
-
-
-def test_bootstrap_ps1_mirrors_layout():
-    """The PowerShell LAYOUT hashtable has the same keys as the Python LAYOUT (or an obviously equivalent set)."""
-    if not PS1_PATH.exists():
-        pytest.skip("bootstrap.ps1 does not exist yet (B5 implementation pending)")
-    content = PS1_PATH.read_text()
-    # The Python bootstrap has these in its LAYOUT:
-    python_layout_keys = {
-        "AGENTS.md",
-        "docs/methodology.md",
-        "templates/megaplan.md",
-        "templates/backlog.md",
-        "templates/glossary.md",
-        "templates/backlog-item.md",
-        "templates/adr.md",
-    }
-    # Heuristic: every Python key should appear as a quoted string in the PS1 content.
-    missing = [k for k in python_layout_keys if f'"{k}"' not in content and f"'{k}'" not in content]
-    assert not missing, f"bootstrap.ps1 LAYOUT is missing Python LAYOUT keys: {missing}"
-
-
-def test_bootstrap_ps1_handles_no_python():
-    """The script checks for Python and prints a warning if missing (does not error)."""
-    if not PS1_PATH.exists():
-        pytest.skip("bootstrap.ps1 does not exist yet (B5 implementation pending)")
-    content = PS1_PATH.read_text()
-    # Heuristic: the script mentions 'python' (the interpreter) and has a check or warning
-    assert "python" in content.lower(), "bootstrap.ps1 does not mention Python at all"
-    # Look for a "warning" or "skip" or "warn" pattern when python is missing
-    assert "warn" in content.lower() or "skip" in content.lower() or "Get-Command python" in content, (
-        "bootstrap.ps1 should handle the case when Python is missing (warn + skip self-test)"
-    )
-
-
-def test_readme_documents_windows_install():
-    """The README's Quick start shows the PowerShell one-liner for Windows."""
-    readme = Path(__file__).parent.parent / "README.md"
-    content = readme.read_text()
-    assert PS1_README_QUICK_START_NEEDLE in content, (
-        f"README.md Quick start must include the Windows one-liner:\n  {PS1_README_QUICK_START_NEEDLE}"
-    )
-
-
-def test_readme_documents_windows_prereqs():
-    """The README has a Windows subsection listing the prereqs (Python ≥ 3.10, Git for Windows, PowerShell 5+)."""
-    readme = Path(__file__).parent.parent / "README.md"
-    content = readme.read_text()
-    # Look for a Windows subsection with prereqs
-    has_windows_section = (
-        "Windows" in content
-        and ("PowerShell" in content or "powershell" in content)
-    )
-    assert has_windows_section, "README.md has no Windows section"
-    # The prereqs should include Python 3.10+ and Git (for the bash hook)
-    prereqs_text = content[content.find("Windows"):][:2000]  # look in the Windows area
-    assert "Python" in prereqs_text and ("3.10" in prereqs_text or "3.12" in prereqs_text), (
-        "Windows section must mention Python ≥ 3.10"
-    )
-    assert "Git" in prereqs_text, "Windows section must mention Git for Windows (for the bash hook)"
-
-
 def test_force_update_integrity_manifest_hashes(framework_src, tmp_path):
     """When bootstrapping with --force over existing files, manifest records post-copy hashes."""
     project_dir = tmp_path / "project"
@@ -816,3 +455,147 @@ def test_with_wiki_flag_errors_with_contrib_pointer(framework_src, project_dir, 
     assert not (project_dir / "docs" / "megaplan" / "wiki").exists(), (
         "--with-wiki must not lay out wiki templates"
     )
+
+
+# --------------------------------------------------------------------------- #
+# D-B8: install by git clone --depth 1 instead of tarball download
+# --------------------------------------------------------------------------- #
+
+
+def _make_framework_git_repo(root, framework_src):
+    """Copy `framework_src` into a real git repo at `root` and commit it."""
+    import shutil
+    import subprocess
+
+    shutil.copytree(str(framework_src), str(root), dirs_exist_ok=True)
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+    for cmd in (
+        ["git", "init", "-b", "main"],
+        ["git", "config", "user.email", "t@t.local"],
+        ["git", "config", "user.name", "T"],
+        ["git", "config", "commit.gpgsign", "false"],
+        ["git", "add", "-A"],
+        ["git", "commit", "-m", "framework"],
+        ["git", "tag", "v9.9.9"],
+    ):
+        subprocess.run(cmd, cwd=str(root), check=True, capture_output=True, env=env)
+    return root
+
+
+def test_from_local_makes_no_network_and_no_clone(framework_src, project_dir):
+    """--from-local installs with zero network calls and without invoking git clone."""
+    assert not hasattr(bootstrap, "download_framework"), (
+        "download_framework must be gone — the installer clones now"
+    )
+    with patch("urllib.request.urlopen") as mock_urlopen, \
+         patch.object(bootstrap, "clone_framework") as mock_clone:
+        with patch.object(sys, "argv", [
+            "bootstrap.py",
+            "--from-local", str(framework_src),
+            "--project-dir", str(project_dir),
+        ]):
+            rc = bootstrap.main()
+    assert rc == 0
+    mock_urlopen.assert_not_called()
+    mock_clone.assert_not_called()
+    assert (project_dir / "AGENTS.md").exists()
+
+
+def test_clone_path_uses_local_bare_repo_fixture(framework_src, tmp_path):
+    """The clone path is exercised against a local repo — no internet needed."""
+    origin = _make_framework_git_repo(tmp_path / "origin", framework_src)
+    dest = tmp_path / "cloned"
+    src = bootstrap.clone_framework(str(dest), ref="v9.9.9", url=str(origin))
+    assert (Path(src) / "AGENTS.md").exists()
+    assert (Path(src) / "templates" / "megaplan.md").exists()
+
+
+def test_clone_default_ref_resolves_latest_tag(framework_src, tmp_path):
+    """With no --ref, the default ref comes from `git ls-remote --tags`."""
+    origin = _make_framework_git_repo(tmp_path / "origin", framework_src)
+    assert bootstrap.resolve_default_ref(url=str(origin)) == "v9.9.9"
+
+
+def test_missing_git_is_a_friendly_message_not_a_traceback(project_dir, capsys):
+    """No git on PATH → clear message and non-zero exit, never a traceback."""
+    with patch("shutil.which", return_value=None):
+        with patch.object(sys, "argv", [
+            "bootstrap.py",
+            "--project-dir", str(project_dir),
+        ]):
+            rc = bootstrap.main()
+    assert rc != 0
+    err = capsys.readouterr().err
+    assert bootstrap.GIT_MISSING_MSG in err
+    assert "Traceback" not in err
+
+
+def test_manifest_matches_pre_change_installer(framework_src, tmp_path):
+    """Manifest file set is identical (modulo hashes) to the pre-change installer."""
+    import importlib.util
+    import subprocess
+
+    old_src = subprocess.run(
+        ["git", "show", "59c8002:scripts/bootstrap.py"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    old_root = tmp_path / "oldfw"
+    (old_root / "scripts").mkdir(parents=True)
+    old_path = old_root / "scripts" / "bootstrap.py"
+    old_path.write_text(old_src)
+    spec = importlib.util.spec_from_file_location("bootstrap_pre_d_b8", old_path)
+    old_bootstrap = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(old_bootstrap)
+
+    pre = tmp_path / "pre"
+    post = tmp_path / "post"
+    pre.mkdir()
+    post.mkdir()
+    old_bootstrap.lay_out_framework(str(framework_src), str(pre), force=False)
+    bootstrap.lay_out_framework(str(framework_src), str(post), force=False)
+
+    rel = Path("docs") / "megaplan" / ".integrity-manifest.json"
+    pre_manifest = json.loads((pre / rel).read_text())
+    post_manifest = json.loads((post / rel).read_text())
+    assert sorted(pre_manifest["files"]) == sorted(post_manifest["files"])
+    assert pre_manifest["files"] == post_manifest["files"]
+    assert "hook" in post_manifest
+
+
+def test_tamper_detection_after_clone_install(framework_repo, project_dir):
+    """A one-line edit to an installed script is still caught by the self-test."""
+    import subprocess
+
+    with patch.object(sys, "argv", [
+        "bootstrap.py",
+        "--from-local", str(framework_repo),
+        "--project-dir", str(project_dir),
+    ]):
+        assert bootstrap.main() == 0
+
+    verify = project_dir / "scripts" / "megaplan" / "verify_workflow.py"
+    verify.write_text(verify.read_text() + "\n# tampered\n")
+    result = subprocess.run(
+        [sys.executable, str(verify), "--selftest", "--project-dir", str(project_dir)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "hash mismatch" in result.stdout + result.stderr
+
+
+def test_gitignore_exact_line_match_preserves_comment_and_negation(framework_src, tmp_path):
+    """`# comment SPEC.md` and `!SPEC.md` are preserved; exactly one `SPEC.md` added."""
+    project_dir = tmp_path / "project_gitignore"
+    project_dir.mkdir()
+    gitignore = project_dir / ".gitignore"
+    gitignore.write_text("# Do not ignore SPEC.md comments\n!SPEC.md\n")
+
+    bootstrap.lay_out_framework(str(framework_src), str(project_dir), force=False)
+    lines = [line.strip() for line in gitignore.read_text().splitlines()]
+    assert "# Do not ignore SPEC.md comments" in lines
+    assert "!SPEC.md" in lines
+    assert lines.count("SPEC.md") == 1

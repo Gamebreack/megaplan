@@ -15,7 +15,7 @@ The fastest way to adopt megaplan in any git project is the dumb-install bootstr
 curl -sSL https://raw.githubusercontent.com/Gamebreack/megaplan/main/scripts/bootstrap.py | python3 -
 ```
 
-The bootstrap resolves the latest release version automatically (falling back to `main` if the GitHub API is unreachable), downloads the framework archive, lays out the files into the project, installs the pre-commit hook, and runs a self-test.
+Prerequisites: Python 3.10+ and `git`. The bootstrap shallow-clones the framework at the newest release tag (falling back to the repo's default branch if the tags cannot be listed), lays out the files into the project, installs the pre-commit hook, and runs a self-test.
 
 Flags: `--force` (overwrite existing files), `--ref v2.0.0` (pin a version), `--from-local PATH` (use a local framework checkout for development), `--project-dir PATH` (install into a different directory). Re-runs are idempotent.
 
