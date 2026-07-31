@@ -576,17 +576,11 @@ def test_both_hooks_are_installed_and_executable(smoke):
         assert f"hooks/{hook}', True, True" in reported.replace('"', "'"), reported
 
 
-# `megaplan review` cannot run in an installed project at all: the bootstrap
-# never copies review_packet.py. Filed as D-B6.B2, not fixed here.
-CLI_KNOWN_BROKEN = {"cli-review", "cli-review-md", "cli-review-project-dir"}
-
-
 def test_every_documented_cli_invocation_runs_without_a_traceback(smoke):
     offenders = {
         label: smoke.out(label)
         for label in smoke.order
         if label.startswith("cli-")
-        and label not in CLI_KNOWN_BROKEN
         and "Traceback" in smoke.out(label)
     }
     assert not offenders, f"CLI invocations raised: {list(offenders)}"
@@ -766,16 +760,23 @@ def test_finding_a_collection_error_records_no_per_test_evidence(smoke):
     assert "per-test tracking unavailable" in out, out
 
 
-def test_finding_review_packet_is_not_installed_by_the_bootstrap(smoke):
-    """D-B6.B2: `megaplan review` tracebacks in every installed project.
+def test_review_packet_runs_through_the_installed_cli_and_succeeds(smoke):
+    """E-B2, fixing D-B6.B2: `review_packet.py` is now in `bootstrap.SCRIPT_FILES`,
+    so `megaplan review` succeeds through the front door — the installed CLI in
+    a fresh install, not the framework working tree.
 
-    `review_packet.py` is missing from `bootstrap.SCRIPT_FILES`, so D-B6's whole
-    deliverable — the operator's review packet — is unreachable through the
-    front door. This test pins the defect; delete it with the fix.
+    Inverted from the former `test_finding_review_packet_is_not_installed_by_the_bootstrap`,
+    which pinned the traceback as a known finding. This asserts the command
+    actually succeeds (exit 0, no traceback, all five review-packet sections
+    present) rather than merely running without crashing.
     """
-    out = smoke.out("review-packet-installed")
-    assert smoke.rc("review-packet-installed") != 0, out
-    assert "No module named 'review_packet'" in out, out
+    label = "review-packet-installed"
+    out = smoke.out(label)
+    assert smoke.rc(label) == 0, out
+    assert "Traceback" not in out, out
+    for heading in ("## Claims", "## Evidence", "## Diff", "## Checks", "## Gaps"):
+        assert heading in out, out
+    assert "None — item is clean." in out, out
 
 
 def test_finding_selftest_fails_after_the_first_legitimate_edit(smoke):

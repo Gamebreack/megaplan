@@ -1,4 +1,5 @@
 """Tests for `scripts/bootstrap.py` (dumb-install bootstrap)."""
+import ast
 import json
 import os
 import sys
@@ -627,3 +628,122 @@ def test_bootstrapped_project_can_regenerate_its_own_agents_md(framework_repo, p
     assert (project_dir / "AGENTS.md").read_text() == before, (
         "regenerating in the installed project must reproduce the installed AGENTS.md"
     )
+
+
+# --------------------------------------------------------------------------- #
+# E-B2 — every module reachable by import from megaplan.py is in SCRIPT_FILES
+# --------------------------------------------------------------------------- #
+#
+# `megaplan.py` dispatches each subcommand with an `import` sitting inside the
+# matching `elif` branch of `main()` — a *lazy* import, done for a fast --help
+# and so one subcommand's missing dependency doesn't break every other one.
+# `ast.walk()` descends into every nested node of the parsed tree — function
+# bodies, `elif` branches, everything — so it finds those imports exactly the
+# same way it finds a module-level one. A test that only inspected
+# `tree.body` (top-level statements) would see none of megaplan.py's real
+# imports, since every one of them is nested inside `main()`.
+
+SCRIPTS_DIR = REPO_ROOT / "scripts"
+
+
+def _local_module_names(search_dirs):
+    """Stems of every `.py` file directly inside `search_dirs`."""
+    return {p.stem for d in search_dirs for p in Path(d).glob("*.py")}
+
+
+def _walk_local_imports(entry_path, search_dirs):
+    """Local modules reachable by import from `entry_path`, transitively.
+
+    Walks the *entire* AST of `entry_path` (`ast.walk`, not `tree.body`), so
+    imports nested inside functions, `elif`/`try` branches, anywhere, are
+    found exactly like top-level ones. Any local module discovered this way
+    is itself parsed and walked, so the closure covers modules imported only
+    by a module megaplan.py imports (not just megaplan.py's own imports).
+    """
+    search_dirs = [Path(d) for d in search_dirs]
+    local_names = _local_module_names(search_dirs)
+
+    def module_path(name):
+        for d in search_dirs:
+            candidate = d / f"{name}.py"
+            if candidate.exists():
+                return candidate
+        return None
+
+    reachable = set()
+    to_visit = [Path(entry_path)]
+    visited_paths = set()
+    while to_visit:
+        path = to_visit.pop()
+        if path in visited_paths:
+            continue
+        visited_paths.add(path)
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name.split(".")[0] for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module.split(".")[0]] if node.module else []
+            else:
+                continue
+            for name in names:
+                if name in local_names and name not in reachable:
+                    reachable.add(name)
+                    found = module_path(name)
+                    if found is not None:
+                        to_visit.append(found)
+    return reachable
+
+
+def test_every_module_reachable_from_megaplan_is_in_script_files():
+    """The class fix for D-B6.B2: no module megaplan.py can import — directly
+    or lazily, however deep the branch — is missing from the bootstrap's
+    install list.
+    """
+    reachable = _walk_local_imports(SCRIPTS_DIR / "megaplan.py", [SCRIPTS_DIR])
+    installed = {Path(f).stem for f in bootstrap.SCRIPT_FILES}
+    missing = reachable - installed
+    assert not missing, (
+        f"modules imported by megaplan.py (directly or lazily) but absent "
+        f"from bootstrap.SCRIPT_FILES: {sorted(missing)}"
+    )
+
+
+def test_review_packet_is_reached_only_through_the_lazy_import_in_review():
+    """Sanity check on the walk itself, not the fix: `review_packet` is not a
+    top-level import of anything else megaplan.py touches — the only edge
+    that reaches it is the lazy `import review_packet` inside the `review`
+    branch of `main()`. If this test ever fails, the walk found a *different*
+    path to review_packet and the previous test is no longer exercising the
+    lazy-import case D-B6.B2 shipped from.
+    """
+    top_level_only = set()
+    tree = ast.parse(
+        (SCRIPTS_DIR / "megaplan.py").read_text(encoding="utf-8"),
+        filename="megaplan.py",
+    )
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            top_level_only.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            top_level_only.add(node.module.split(".")[0])
+    assert "review_packet" not in top_level_only
+
+    reachable = _walk_local_imports(SCRIPTS_DIR / "megaplan.py", [SCRIPTS_DIR])
+    assert "review_packet" in reachable, (
+        "the full-tree walk should still find review_packet via the lazy "
+        "import inside main()'s `review` branch"
+    )
+
+
+def test_regression_removing_review_packet_from_script_files_fails_the_walk():
+    """Pins the class fix: dropping `review_packet.py` back out of
+    `SCRIPT_FILES` (the exact shape of D-B6.B2) must make the reachability
+    check fail again, not silently pass.
+    """
+    reachable = _walk_local_imports(SCRIPTS_DIR / "megaplan.py", [SCRIPTS_DIR])
+    installed_without_review_packet = {
+        Path(f).stem for f in bootstrap.SCRIPT_FILES if f != "review_packet.py"
+    }
+    missing = reachable - installed_without_review_packet
+    assert missing == {"review_packet"}, missing

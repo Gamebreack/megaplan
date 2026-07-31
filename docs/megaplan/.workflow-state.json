@@ -140,5 +140,17 @@
     ],
     "sha": "39513960a418da8623341db51c54e59cbcaef48b",
     "recorded_at_commit": "39513960a418da8623341db51c54e59cbcaef48b"
+  },
+  "E-B2": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_bootstrap.py::test_every_module_reachable_from_megaplan_is_in_script_files",
+      "tests/test_smoke_end_to_end.py::test_every_documented_cli_invocation_runs_without_a_traceback",
+      "tests/test_smoke_end_to_end.py::test_review_packet_runs_through_the_installed_cli_and_succeeds"
+    ],
+    "sha": "62357c334c359c734176e2ec4fc43f9c0cdc1ee9",
+    "recorded_at_commit": "62357c334c359c734176e2ec4fc43f9c0cdc1ee9"
   }
 }
