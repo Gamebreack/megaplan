@@ -1063,15 +1063,47 @@ confirmations. Recorded here rather than as inline bug tables, because `D-B10.B3
    section now shows eleven other items' changes. It produces no false gap, because
    `BOOKKEEPING` exempts `backlog-items/`. **Owner: `E-B4`.** Low severity — record the
    limit, or require the named ID to be among the files touched.
-3. **`tests/test_smoke_end_to_end.py` is intermittently red.** One run showed **4 failed,
-   207 passed**, including
-   `test_finding_a_collection_error_records_no_per_test_evidence`. Not reproduced in three
-   sequential runs, three concurrent runs, or the implementing agent's seven. The other three
-   failure names were lost — `.pytest_cache/v/cache/lastfailed` had not been updated. Cause
-   unknown; a timing- or load-dependent race in the module-scoped fixture is the standing
-   hypothesis, given it does real installs, `os.utime` mtime comparisons and nested `pytest`
-   subprocesses. **Owner: `E-B12`**, which re-runs that lifecycle against a real install and
-   is the natural place to chase it. **This one matters more than its severity suggests:** it
-   is the test that certifies the product end to end, and a framework selling reliability
-   cannot have its own reliability check flake. If it recurs, capture `-p no:randomly -x`
-   output and the full failure list before anything else re-runs the suite.
+3. **A fresh install can be born with a stale `AGENTS.md`** — new bug, severity **high**,
+   found by chasing what first looked like test flakiness. **Owner: a new item in Phase 1;
+   the reviewer suggests folding it into `E-B3`**, which already owns the
+   framework-owned/user-owned split and the freshness gate's relationship to it.
+
+   **Symptom.** `tests/test_smoke_end_to_end.py` intermittently reports 4 failed, 207 passed.
+   The four are
+   `test_gate_passes_once_its_condition_is_met[red-gate-passes-on-observed-failure]`,
+   `…[deletion-target-passes-once-path-is-gone]`,
+   `test_finding_an_empty_suite_satisfies_the_red_gate` and
+   `test_finding_a_collection_error_records_no_per_test_evidence`. Every one fails on the
+   same underlying assertion:
+
+   ```
+   GATE BLOCKED — Cannot advance from 'document (pre)' to 'red':
+     - AGENTS.md is stale — run python scripts/megaplan/compile_agents.py
+   ```
+
+   **Cause.** `scripts/bootstrap.py:170` copies with `shutil.copy2`, which preserves mtimes.
+   `AGENTS.md` and `docs/methodology.md` therefore land in the installed project carrying the
+   **framework checkout's** timestamps, and `check_agents_freshness`
+   (`scripts/verify_workflow.py:186`) compares them with `>`. Whether a brand-new project's
+   freshness gate is green is thus inherited from whichever of two files happened to be
+   touched last on the machine that produced the install — a property of someone else's disk,
+   not of the user's project.
+
+   **Why it looked flaky.** It is not a race. It tracks the relative mtimes of two files in
+   this working tree, which drift as anyone edits or regenerates them. Confirmed by hand:
+   `touch docs/methodology.md` then `pytest` deterministically fails
+   `tests/test_verify_workflow.py::test_the_same_gates_pass_against_the_current_d_b4` — a
+   *different* test, which runs the real `document-post` gate against this repo. That second
+   failure is the same coupling seen from the other side, and it means **a bare `touch` with
+   no content change and nothing in `git status` reddens the suite.**
+
+   **Two defects, one root.** (a) Install freshness must not depend on the source checkout's
+   timestamps — the bootstrap should stamp the generated artifact newer than its source, or
+   the check should compare content rather than mtime. (b) Tests that run gates against
+   `FRAMEWORK_REPO` inherit the working tree's mtimes and are not hermetic; they should
+   operate on a fixture copy with controlled timestamps.
+
+   **Note the irony for the record:** `D-B9` chose a generator over a drift *test* on the
+   grounds that "drift becomes unrepresentable rather than detectable". The generator is
+   sound; the *freshness gate* guarding it is the part that reports drift that does not
+   exist.
