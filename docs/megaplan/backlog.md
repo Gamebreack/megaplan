@@ -53,4 +53,4 @@ explicitly.
 | D-B9 | Collapse `SKILL.md` to a pointer; single-source `AGENTS.md` | done | — | D-B7 | [D-B9](backlog-items/D-B9.md) |
 | D-B10 | Pre-commit hook enforces one commit per B-item | done | — | D-B5 | [D-B10](backlog-items/D-B10.md) |
 | D-B11 | Validate every `docs/megaplan/` tree in the repo | done | — | — | [D-B11](backlog-items/D-B11.md) |
-| D-B12 | Close-out fixes and end-to-end smoke test | review | — | D-B4, D-B5, D-B7, D-B9, D-B10, D-B11 | [D-B12](backlog-items/D-B12.md) |
+| D-B12 | Close-out fixes and end-to-end smoke test | done | — | D-B4, D-B5, D-B7, D-B9, D-B10, D-B11 | [D-B12](backlog-items/D-B12.md) |
