@@ -674,7 +674,7 @@ def validate_tree(project_root, run_verifier=False):
         incomplete_items = [
             item_id
             for item_id, status in cycle_items[cycle]
-            if status not in ["done", "superseded"]
+            if status not in ["review", "done", "superseded"]
         ]
         if incomplete_items:
             for later_cycle in sorted_cycles[idx + 1 :]:
@@ -793,8 +793,8 @@ def cmd_next(project_root):
     for item in items:
         st = item.get("status", "pending")
         if st in ("pending", "in-progress"):
-            deps = [d.strip() for d in item.get("depends_on", "").split(",") if d.strip() and d.strip() not in ("—", "-")]
-            deps_met = all(status_map.get(d) == "done" for d in deps)
+            deps = [d.strip() for d in item.get("depends on", "").split(",") if d.strip() and d.strip() not in ("—", "-")]
+            deps_met = all(status_map.get(d) in ("review", "done", "superseded") for d in deps)
             if deps_met:
                 print("Next actionable B-item:")
                 print(f"  ID: {item['id']}")
