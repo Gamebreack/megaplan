@@ -57,3 +57,4 @@ explicitly.
 | E-B1 | `review` satisfies a dependency | pending | — | — | [E-B1](backlog-items/E-B1.md) |
 | E-B2 | Every module the CLI imports is installed | pending | — | E-B1 | [E-B2](backlog-items/E-B2.md) |
 | E-B3 | The integrity manifest hashes what the framework owns | pending | — | E-B1 | [E-B3](backlog-items/E-B3.md) |
+| E-B4 | A fresh install can commit itself | pending | — | E-B1 | [E-B4](backlog-items/E-B4.md) |
