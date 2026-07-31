@@ -583,6 +583,156 @@ def test_regression_d_b10_in_progress_with_d_b5_at_review_validates(tmp_path):
 
 
 # --------------------------------------------------------------------------- #
+# E-B13: the other two dependency checks
+# --------------------------------------------------------------------------- #
+
+
+def _write_cross_cycle_pair(
+    backlog_dir, items_dir, earlier_id, earlier_status, later_id, later_status
+):
+    """Two items in different cycles with no `Depends on` between them — this
+    isolates the cycle-gating check (`validate_tree`'s own bookkeeping of
+    cycle -> statuses) from the per-item dependency check `_write_dependency_pair`
+    exercises above.
+    """
+    (backlog_dir / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        f"| {earlier_id} | earlier | {earlier_status} | — | — | "
+        f"[{earlier_id}](backlog-items/{earlier_id}.md) |\n"
+        f"| {later_id} | later | {later_status} | — | — | "
+        f"[{later_id}](backlog-items/{later_id}.md) |\n"
+    )
+    (items_dir / f"{earlier_id}.md").write_text(
+        f"# {earlier_id}\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        f"| ID | {earlier_id} |\n| Status | {earlier_status} |\n| Workflow Step | complete |\n"
+    )
+    (items_dir / f"{later_id}.md").write_text(
+        f"# {later_id}\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        f"| ID | {later_id} |\n| Status | {later_status} |\n| Workflow Step | complete |\n"
+    )
+    (backlog_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+
+
+def test_later_cycle_item_may_go_in_progress_while_earlier_cycle_at_review(tmp_path):
+    """A later-cycle item may go `in-progress` while an earlier cycle's items
+    sit at `review` (`scripts/validate_backlog.py:677`) — the identical
+    review-satisfies-a-dependency rule `E-B1` established, one level up.
+    """
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+    _write_cross_cycle_pair(backlog_dir, items_dir, "D-B1", "review", "E-B1", "in-progress")
+
+    errors = validate_backlog.validate_tree(str(tmp_path))
+    assert errors == [], f"expected no errors, got: {errors}"
+
+
+def test_later_cycle_item_still_blocked_by_earlier_pending_or_in_progress(tmp_path):
+    """A later-cycle item is still blocked while an earlier cycle has
+    `pending` or `in-progress` items — the fix must not relax gating for a
+    cycle that has not even reached `review`.
+    """
+    for earlier_status in ("pending", "in-progress"):
+        root = tmp_path / f"tree_{earlier_status.replace('-', '_')}"
+        backlog_dir = root / "docs" / "megaplan"
+        backlog_dir.mkdir(parents=True)
+        items_dir = backlog_dir / "backlog-items"
+        items_dir.mkdir()
+        _write_cross_cycle_pair(
+            backlog_dir, items_dir, "D-B1", earlier_status, "E-B1", "in-progress"
+        )
+
+        errors = validate_backlog.validate_tree(str(root))
+        assert any(
+            "Cycle gating" in e and "D-B1" in e and "E-B1" in e for e in errors
+        ), (
+            f"expected a cycle gating violation naming D-B1 and E-B1 for earlier "
+            f"status '{earlier_status}', got: {errors}"
+        )
+
+
+def _write_next_backlog(tmp_path, rows):
+    """A bare `backlog.md` index with the given `(id, title, status, depends_on)`
+    rows, in table order. `cmd_next` only reads the index, not detail files.
+    """
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True, exist_ok=True)
+    lines = [
+        "# Backlog\n\n## Index\n",
+        "| ID | Title | Status | Owner | Depends on | Detail |\n",
+        "|----|-------|--------|-------|------------|--------|\n",
+    ]
+    for item_id, title, status, dep in rows:
+        lines.append(
+            f"| {item_id} | {title} | {status} | — | {dep} | "
+            f"[{item_id}](backlog-items/{item_id}.md) |\n"
+        )
+    (backlog_dir / "backlog.md").write_text("".join(lines))
+
+
+def test_cmd_next_declines_an_item_with_an_in_progress_dependency(tmp_path, capsys):
+    """`cmd_next` reads the `depends on` key (space, matching the parser) —
+    an item whose dependency is still `in-progress` is not offered; the
+    dependency-free item listed second is offered instead.
+    """
+    _write_next_backlog(
+        tmp_path,
+        [
+            ("0-B2", "dependent", "pending", "0-B1"),
+            ("0-B1", "dependency", "in-progress", "—"),
+        ],
+    )
+    validate_backlog.cmd_next(str(tmp_path))
+    out = capsys.readouterr().out
+    assert "ID: 0-B1" in out, f"expected 0-B1 offered instead of 0-B2: {out}"
+    assert "ID: 0-B2" not in out, f"unmet dependency should not be offered: {out}"
+
+
+def test_cmd_next_treats_review_dependency_as_met(tmp_path, capsys):
+    """A `review` dependency is treated as met, matching `E-B1`'s rule."""
+    _write_next_backlog(
+        tmp_path,
+        [
+            ("0-B3", "dependent", "pending", "0-B4"),
+            ("0-B4", "dependency", "review", "—"),
+        ],
+    )
+    validate_backlog.cmd_next(str(tmp_path))
+    out = capsys.readouterr().out
+    assert "ID: 0-B3" in out, f"review dependency should be treated as met: {out}"
+
+
+def test_regression_cmd_next_pending_dependency_is_not_offered(tmp_path, capsys):
+    """Regression: an item whose dependency is `pending` is not offered by
+    `cmd_next`.
+
+    This must fail against the current code: `cmd_next`
+    (`scripts/validate_backlog.py:796`) reads
+    `item.get("depends_on", "")` (underscore), but the parser
+    (`parse_backlog_index`, `scripts/validate_backlog.py:63`) emits the key
+    `"depends on"` (space, lower-cased table header) — see the same key used
+    correctly at `scripts/validate_backlog.py:552`. `deps` is therefore
+    always `[]` and `deps_met` always `True`, so `0-B2` is wrongly offered
+    first even though its dependency `0-B1` is still `pending`.
+    """
+    _write_next_backlog(
+        tmp_path,
+        [
+            ("0-B2", "dependent", "pending", "0-B1"),
+            ("0-B1", "dependency", "pending", "—"),
+        ],
+    )
+    validate_backlog.cmd_next(str(tmp_path))
+    out = capsys.readouterr().out
+    assert "ID: 0-B1" in out, f"expected 0-B1 offered instead of 0-B2: {out}"
+    assert "ID: 0-B2" not in out, f"pending dependency should not be offered: {out}"
+
+
+# --------------------------------------------------------------------------- #
 # D-B7: the wiki subsystem is extracted from core
 # --------------------------------------------------------------------------- #
 

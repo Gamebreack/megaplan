@@ -128,5 +128,17 @@
     ],
     "sha": "787463b5cdac1b9e1fad825f88e816870dff04c7",
     "recorded_at_commit": "787463b5cdac1b9e1fad825f88e816870dff04c7"
+  },
+  "E-B13": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_validate_backlog.py::test_cmd_next_declines_an_item_with_an_in_progress_dependency",
+      "tests/test_validate_backlog.py::test_later_cycle_item_may_go_in_progress_while_earlier_cycle_at_review",
+      "tests/test_validate_backlog.py::test_regression_cmd_next_pending_dependency_is_not_offered"
+    ],
+    "sha": "39513960a418da8623341db51c54e59cbcaef48b",
+    "recorded_at_commit": "39513960a418da8623341db51c54e59cbcaef48b"
   }
 }
