@@ -5,14 +5,15 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B6 |
-| Status | review |
+| Status | done |
 | Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 | Wiki-Impact | none |
 | Depends on | D-B3, D-B5 |
 | Target | scripts/megaplan.py, scripts/review_packet.py, scripts/_mdparse.py, scripts/verify_workflow.py, scripts/validate_backlog.py, tests/test_review_packet.py, tests/test_mdparse.py, tests/test_validate_backlog.py |
-| Last updated | 2026-07-30 |
+| Last updated | 2026-07-31 |
 
 ## Outcome
 
