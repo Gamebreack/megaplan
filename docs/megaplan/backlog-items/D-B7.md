@@ -5,14 +5,14 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B7 |
-| Status | review |
+| Status | done |
 | Workflow Step | document (post) |
 | Owner | — |
 | Verification | TDD |
 | Depends on | — |
 | Target | `contrib/wiki/`, `scripts/validate_backlog.py`, `scripts/verify_workflow.py`, `scripts/compile_spec.py`, `scripts/bootstrap.py`, `-scripts/bootstrap.ps1`, `scripts/_mdparse.py`, `scripts/megaplan.py`, `tests/test_mdparse.py`, `templates/backlog-item.md`, `docs/methodology.md`, `docs/megaplan/glossary.md`, `docs/megaplan/adr/ADR-001-wiki-advisories-are-non-blocking.md`, `AGENTS.md`, `README.md`, `pyproject.toml` |
-| Last updated | 2026-07-30 |
-| Validated-by | — |
+| Last updated | 2026-07-31 |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 
 ## Outcome
 
