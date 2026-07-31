@@ -66,4 +66,85 @@ not the instance.
 
 ## Notes
 
-[Free-form context, hardening concerns, migration notes, known drift]
+### Status as of this session: blocked at `red`, green fix prepared but uncommitted
+
+Red is committed (the failing tests). The one-line green fix
+(`scripts/bootstrap.py`: add `"review_packet.py"` to `SCRIPT_FILES`) is written in the
+working tree but **not committed**, because applying it breaks an unrelated test in a
+`done` item, and the choice of how to resolve that is the operator's — see below.
+
+### The lazy-import walk: demonstrated live
+
+Scope bullet 2's acceptance criterion asks for a real demonstration, not just the
+regression test. Done as follows, then fully reverted (confirmed via `git status`/`git
+diff --stat` showing only `scripts/bootstrap.py` modified afterward):
+
+1. Added a throwaway `scripts/_scratch_lazy_demo.py` (a one-line docstring module).
+2. Added `import _scratch_lazy_demo` as the first line inside the `elif args.command ==
+   "selftest":` branch of `megaplan.py` — a *different* branch than `review`'s, so the
+   demonstration doesn't just re-exercise the same edge the fix targets.
+3. Ran `pytest tests/test_bootstrap.py -q -k "reachable_from_megaplan or
+   reached_only_through"`. Result: `test_every_module_reachable_from_megaplan_is_in_script_files`
+   failed with `modules imported by megaplan.py (directly or lazily) but absent from
+   bootstrap.SCRIPT_FILES: ['_scratch_lazy_demo']`; the sanity test on `review_packet`'s own
+   reachability still passed.
+4. Deleted `scripts/_scratch_lazy_demo.py` and restored the pre-edit `megaplan.py`.
+
+### `tests/test_bootstrap.py:331` (SKILL.md skip): a separate concern, left alone
+
+Scope bullet 3 asks to un-skip or delete this if the new walk covers it, and to say so
+here if it's a separate concern instead. It is separate: that skip
+(`test_lay_out_rewrites_skill_md_paths`) is about whether `bootstrap.lay_out_framework`
+copies and rewrites `SKILL.md`'s internal path references during install — a file-layout
+question. It has nothing to do with which Python modules `megaplan.py` can reach by
+import, which is this item's walk. Left as-is; its own message ("B3 should add it")
+points at a different, already-named backlog item.
+
+### Blocking discovery: a `done` item's test hardcodes live line counts forever
+
+Applying the one-line green fix (`scripts/bootstrap.py` 434 -> 435 lines) breaks
+`tests/test_install_docs.py::test_d_b12_notes_carry_the_core_loc_arithmetic`, which is
+outside this item's Target and Scope entirely — it belongs to `D-B12` (`done`).
+
+**Reproduction** (green fix applied, nothing else changed):
+```
+$ python3 -m pytest -q
+...
+E       AssertionError: scripts/bootstrap.py: table says 434, file has 435
+E       assert 435 == 434
+tests/test_install_docs.py:549: AssertionError
+1 failed, 222 passed, 1 skipped
+$ python scripts/megaplan.py check docs/megaplan/backlog-items/E-B2.md
+GATE BLOCKED — Cannot advance from 'red' to 'green':
+  - Gate FAIL: Tests failed for red -> green transition (pytest)
+```
+
+**Cause**: `D-B12.md`'s Notes carry a `<!-- core-loc -->` table asserted by
+`test_d_b12_notes_carry_the_core_loc_arithmetic` to equal the *live* `wc -l` of nine
+core `scripts/*.py` files, forever — not just at the commit that closed `D-B12`. Verified
+against `git show <D-B12's closing commit>:scripts/bootstrap.py | wc -l` = 434, matching
+the table exactly; no commit has touched `scripts/bootstrap.py` since `D-B12` closed
+until this one. So the test has been accidentally correct by nobody touching those nine
+files' line counts since — E-B2 is the first item in Cycle E whose minimal, required fix
+changes one of them.
+
+**Why not fixed here**: two ways to make it pass, both rejected:
+1. Editing `test_install_docs.py` to compare against the historical commit instead of the
+   live tree (the fix that actually matches the test's own docstring intent) — out of
+   Scope for E-B2, and `D-B12.md` records the operator's own 2026-07-31 ruling that this
+   exact LOC figure is a **ruled, permanent** artifact of Cycle D missing its target ("a
+   criterion corrected once per cycle to whatever was delivered stops being a
+   constraint"). Touching either the test or the item that ruling lives in did not feel
+   like this agent's call to make unilaterally.
+2. Editing the table's `scripts/bootstrap.py` row from 434 to 435 to match the new line
+   count — this would misstate history: the table's own prose says "at the commit that
+   closes this item," and that commit genuinely was 434 lines. Given the same Notes
+   section already records the operator refusing a "third correction" to a LOC figure to
+   match what was actually delivered, silently editing this number the same way seemed
+   like exactly the move already ruled out, just one level down.
+
+**Left as-is, reported instead of guessed at.** The green fix
+(`scripts/bootstrap.py: SCRIPT_FILES += ["review_packet.py"]`) is correct and minimal;
+this is a pre-existing structural conflict between "every core script's live line count
+must match a `done` item's historical snapshot forever" and "later items may still edit
+those scripts," newly surfaced because nothing exercised it before now.
