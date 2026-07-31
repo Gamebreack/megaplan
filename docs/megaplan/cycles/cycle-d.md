@@ -1305,8 +1305,75 @@ into `## Notes`.
       `megaplan review` cannot run in an installed project at all (`D-B6.B2`), and
       `megaplan selftest` fails permanently after a user's first legitimate edit
       (`B-B2.B1`). Scheduling them is the operator's call — hence the open box.
-- [x] A 13-point friction log, in D-B12's Notes.
-- [ ] No item marked `done`. The operator closes the cycle.
+- [x] A 13-point friction log, in D-B12's Notes. All ten are scheduled into Cycle E — see
+      `cycles/cycle-e.md`, where each is named in the Traceability of the item that fixes it.
+- [x] The operator closed the cycle on 2026-07-31. See below.
+
+## Cycle D closed — operator validation, 2026-07-31
+
+All twelve items are `done`. The `Validated-by` value on each reads:
+
+```
+operator-authorized 2026-07-31 (agent-transcribed)
+```
+
+**That wording is deliberate and the record must not be tidied into something shorter.**
+
+### What actually happened
+
+The operator reviewed the twelve-item packet (`megaplan review` across D-B1…D-B12: four
+gaps, zero false gaps) together with the reviewer's independent re-run of every
+mechanically checkable acceptance criterion, and then authorized the reviewing agent to
+transcribe the validation, in these words: *"you have my authorization to mark them done,
+only on this one prompt, this is not permanent."*
+
+The reviewer had first stated the objection: `ADR-003` and design intent #3 say the agent
+may never write `done` or `Validated-by`, and `D-B12`'s own operator decision 2 says
+"removing a false validation is authorized here; writing one never is." The operator
+reaffirmed with an explicit, single-use, non-precedent authorization. That is the
+operator's call to make, and it was made knowingly.
+
+### Why the value says `agent-transcribed`
+
+Because it was. `D-B5.B2` is that the `Validated-by` gate cannot distinguish an
+operator-written value from an agent-written one — so a value that *looked* human here
+would be this project's own worst defect, committed by the reviewer, into the record of the
+cycle that found it. The value names what it is instead.
+
+### The obligation this creates on Cycle E
+
+`E-B9` makes `Validated-by` require an operator-authored commit. When it lands, these
+twelve values **must not be silently grandfathered onto the legacy exemption list** with
+`pre-D-B5 legacy` and `example …`. Those two are historical. These twelve are current, were
+written by an agent, and are known to be. `E-B9` must either:
+
+- have the operator re-sign the twelve in operator-authored commits, which is the honest
+  close; or
+- add them to the exemption list **under their own entry**, recording that they were
+  agent-transcribed under a one-time authorization on 2026-07-31.
+
+Silently folding them in with the legacy values would lose the only fact that matters about
+them.
+
+### What the validation rests on
+
+- The review packet for all twelve: four gaps, all classified, no false gaps.
+- The reviewer's independent re-execution of every acceptance criterion expressible as a
+  command (D-B2, D-B3, D-B7, D-B8, D-B9 line counts and greps), rather than reading the
+  checkboxes. **This is how `D-B3.B5` was found** — a criterion checked `[x]` whose own
+  `grep` returns a hit. One in twelve items carried a false checkbox into validation.
+- A read of `tests/test_smoke_end_to_end.py`'s driver, confirming the 32 assertions are real
+  subprocess runs against a throwaway install and that each blocking assertion checks both a
+  non-zero exit code and the specific message text.
+- The suite, `ruff`, and `compile_agents --check`, re-run green at `803b836`.
+
+### What it does not rest on
+
+- The documented `curl … | python3 -` front door, which has still never been run. The smoke
+  test installs with `bootstrap.py --from-local`, which skips `clone_framework` and
+  `resolve_default_ref` entirely. `E-B12` closes this.
+- `D-B12`'s core-LOC criterion, ruled **not met** — Cycle D missed that target and closes
+  with one criterion honestly failed.
 
 ### The two corrections D-B12 makes to this plan
 
