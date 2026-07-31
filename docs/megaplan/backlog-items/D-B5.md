@@ -5,15 +5,15 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B5 |
-| Status | review |
+| Status | done |
 | Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
-| Validated-by | — |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 | Wiki-Impact | none |
 | Depends on | D-B4 |
 | Target | scripts/validate_backlog.py, scripts/verify_workflow.py, templates/backlog-item.md, templates/backlog.md, AGENTS.md, docs/methodology.md, docs/megaplan/adr/003-done-is-operators-word.md |
-| Last updated | 2026-07-30 |
+| Last updated | 2026-07-31 |
 
 ## Outcome
 
