@@ -61,3 +61,7 @@ gate must measure something the agent cannot satisfy by not doing the work.
 ## Traceability
 
 - Fixes: `D-B3.B2` (medium). Filed by `D-B12`.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]

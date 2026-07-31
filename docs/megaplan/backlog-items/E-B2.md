@@ -63,3 +63,7 @@ not the instance.
 - Root cause is a gap in `D-B6`'s specification — the reviewer's — which never said the new
   script had to be installed. Recorded here because three of Cycle D's high-severity defects
   trace to reviewer specs, which is the argument for `E-B10`'s spec-review discipline.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]

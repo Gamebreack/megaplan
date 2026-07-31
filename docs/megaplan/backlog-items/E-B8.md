@@ -97,3 +97,7 @@ by hand afterwards. This item is the fix for that, and the scenario is a require
 - Fixes: `D-B3.B4` (medium). Filed by `D-B12`.
 - Also closes the hole that let twelve red commits land on 2026-07-31, which was not among
   the ten filed bugs because it was created by the validation itself.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]

@@ -66,3 +66,7 @@ good manners.
   bug items** — the reviewer is adding it here because it is the mechanism half of the same
   problem. If the operator wants Cycle E held to exactly the ten, this is the item to cut.
 - Root cause is a defect in `D-B5`'s original specification — the reviewer's.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]

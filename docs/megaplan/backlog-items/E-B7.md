@@ -59,3 +59,7 @@ TDD stops being the case the gate cannot track.
 ## Traceability
 
 - Fixes: `D-B3.B3` (medium). Filed by `D-B12`.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]

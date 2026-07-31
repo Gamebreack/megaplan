@@ -68,3 +68,7 @@ does not own has changed. The trust check reports tampering; it stops reporting 
 - Fixes: `B-B2.B1` (high). Filed by `D-B12`, against Cycle B.
 - Supersedes nothing; `ADR` not required unless the framework/user split proves contentious,
   in which case write one.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]

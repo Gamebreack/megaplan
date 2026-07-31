@@ -64,3 +64,7 @@ as in this one.
 ## Traceability
 
 - Fixes: `D-B10.B1` (medium), `D-B10.B2` (low). Both filed by `D-B12`.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]

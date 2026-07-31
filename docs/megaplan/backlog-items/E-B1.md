@@ -45,7 +45,7 @@ writing code against it.
 |-------|------|--------|
 | Unit | `tests/test_validate_backlog.py` | An `in-progress` item whose dependency is `review` validates. |
 | Unit | `tests/test_validate_backlog.py` | An `in-progress` item whose dependency is `pending` still fails, with the dependency named. |
-| Unit | `tests/test_validate_backlog.py` | Regression: the exact `D-B10`/`D-B5` pair from the reproduction above validates. |
+| Unit | `tests/test_validate_backlog.py` | Regression: with `D-B10` `in-progress` and its dependency `D-B5` at `review` — the exact pair whose failing transcript is reproduced in `docs/megaplan/cycles/cycle-e.md`'s "Sequencing" section — `python scripts/validate_backlog.py .` now validates. |
 | Unit | `tests/test_install_docs.py` | `docs/methodology.md` states that `review` satisfies a dependency. |
 
 ## Verification & Acceptance Criteria
@@ -60,3 +60,7 @@ writing code against it.
 
 - Fixes: `D-B5.B3` (high). Filed by `D-B12`.
 - Root cause is a gap in `D-B5`'s specification — the reviewer's — not in its implementation.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]

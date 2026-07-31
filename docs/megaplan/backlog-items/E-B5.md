@@ -57,3 +57,7 @@ methodology itself prescribes stop tripping the framework's own hook.
 ## Traceability
 
 - Fixes: `D-B10.B3` (medium). Filed by `D-B12`.
+
+## Notes
+
+[Free-form context, hardening concerns, migration notes, known drift]
