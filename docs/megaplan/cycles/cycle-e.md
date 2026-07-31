@@ -1026,3 +1026,52 @@ Recorded so it is not rediscovered:
    asserted D-B5 was at `review`; validating the cycle broke it. It was de-pinned to assert
    the invariant instead — that `Status` and `Validated-by` agree. Worth watching for the
    same shape elsewhere when items move.
+
+## Findings from scaffolding this cycle, 2026-07-31
+
+Creating the twelve item files exercised the framework on a shape it had never seen — a
+bulk, multi-item, no-status-change commit — and produced three findings plus two live
+confirmations. Recorded here rather than as inline bug tables, because `D-B10.B3` makes a
+`| Status | … |` table in a detail file dangerous until `E-B5` lands.
+
+**Live confirmations (no new item needed):**
+
+- **`D-B10.B3`, reproduced by the item that documents it.** `E-B5.md`'s own Scope bullet
+  contains the prose `` `| Status | … |` ``. Staged, that diff line reaches
+  `validate_backlog.py:319`, splits to `cells[2] == "…"`, and the hook reported
+  `status changes staged for: E-B5` on a commit that changed no status. **`E-B5` should use
+  this as its regression fixture** — it is more convincing than a synthetic one.
+- **`D-B10.B1` / `E-B4` scope bullet 1, confirmed live.** `validate_backlog.py:384` returns
+  early only when *no* backlog path is staged; otherwise the `<type>(<ID>):` format check
+  runs unconditionally, status change or not. A twelve-file scaffold commit with an honest
+  descriptive subject was refused. The premise `E-B4` was written on is now observed, not
+  inferred.
+
+**New findings, not among the ten:**
+
+1. **The pre-commit validator checks the working tree, not the index — so a multi-item
+   scaffold is impossible.** While committing item 1 of 12, the other eleven files exist on
+   disk with no index rows and are reported as orphaned B-items. The only ways through are
+   to move the untracked files aside between commits, or to bypass. Cycle D's own items were
+   created in one commit, before `D-B10` existed; that route is now closed and nothing
+   replaced it. **Owner: `E-B4`**, which already owns install-and-commit hygiene. Add a scope
+   bullet and a test: scaffolding N items must be possible without moving files or bypassing.
+2. **A commit may name one B-item and touch any number of others** when no status changes.
+   `effa4e7` is titled `docs(E-B1): …` and edits all twelve item files; the hook accepted it
+   because `changed` was empty, so the named ID is validated against nothing. The effect is
+   attribution: `review_packet._item_commits` matches on the subject, so `E-B1`'s Diff
+   section now shows eleven other items' changes. It produces no false gap, because
+   `BOOKKEEPING` exempts `backlog-items/`. **Owner: `E-B4`.** Low severity — record the
+   limit, or require the named ID to be among the files touched.
+3. **`tests/test_smoke_end_to_end.py` is intermittently red.** One run showed **4 failed,
+   207 passed**, including
+   `test_finding_a_collection_error_records_no_per_test_evidence`. Not reproduced in three
+   sequential runs, three concurrent runs, or the implementing agent's seven. The other three
+   failure names were lost — `.pytest_cache/v/cache/lastfailed` had not been updated. Cause
+   unknown; a timing- or load-dependent race in the module-scoped fixture is the standing
+   hypothesis, given it does real installs, `os.utime` mtime comparisons and nested `pytest`
+   subprocesses. **Owner: `E-B12`**, which re-runs that lifecycle against a real install and
+   is the natural place to chase it. **This one matters more than its severity suggests:** it
+   is the test that certifies the product end to end, and a framework selling reliability
+   cannot have its own reliability check flake. If it recurs, capture `-p no:randomly -x`
+   output and the full failure list before anything else re-runs the suite.
