@@ -60,3 +60,4 @@ explicitly.
 | E-B4 | A fresh install can commit itself | pending | — | E-B1 | [E-B4](backlog-items/E-B4.md) |
 | E-B5 | A status change is read from `## Metadata`, not from a diff line | pending | — | E-B1 | [E-B5](backlog-items/E-B5.md) |
 | E-B6 | A suite that ran no tests is not a red | pending | — | E-B1 | [E-B6](backlog-items/E-B6.md) |
+| E-B7 | A collection error is per-test evidence | pending | — | E-B6 | [E-B7](backlog-items/E-B7.md) |
