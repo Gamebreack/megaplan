@@ -6,7 +6,7 @@
 |-------|-------|
 | ID | E-B1 |
 | Status | pending |
-| Workflow Step | document (pre) |
+| Workflow Step | red |
 | Owner | — |
 | Verification | TDD |
 | Depends on | — |

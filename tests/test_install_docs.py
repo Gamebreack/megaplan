@@ -233,6 +233,35 @@ def _all_indexes(haystack, needle):
 
 
 # --------------------------------------------------------------------------- #
+# E-B1: `review` satisfies a dependency (D-B5.B3)
+# --------------------------------------------------------------------------- #
+
+
+def test_methodology_documents_review_satisfies_a_dependency():
+    """`review` satisfies a dependency, and why `done` cannot be required.
+
+    An agent may never write `done` (D-B5), so a dependency check that only
+    accepted `done`/`superseded` made every cycle self-blocking the moment its
+    items reached `review` and awaited the operator (D-B5.B3).
+    """
+    content = METHODOLOGY.read_text()
+    windows = [
+        content[max(0, m - 300) : m + 500]
+        for m in _all_indexes(content, "satisfies a dependency")
+    ]
+    assert windows, "methodology.md must state that `review` satisfies a dependency"
+    assert any("`review`" in w for w in windows), (
+        "the dependency-satisfaction statement must name `review`"
+    )
+    assert any(
+        "never write" in w.lower() and "done" in w.lower() for w in windows
+    ), (
+        "methodology.md must explain that requiring `done` would self-block "
+        "every cycle, since an agent may never write it"
+    )
+
+
+# --------------------------------------------------------------------------- #
 # D-B7: no core script depends on the extracted wiki add-on
 # --------------------------------------------------------------------------- #
 

@@ -116,5 +116,17 @@
     ],
     "sha": "21e660ee10a23af9dd9556360702e4bf0fa7991d",
     "recorded_at_commit": "21e660ee10a23af9dd9556360702e4bf0fa7991d"
+  },
+  "E-B1": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_install_docs.py::test_methodology_documents_review_satisfies_a_dependency",
+      "tests/test_validate_backlog.py::test_in_progress_item_with_review_dependency_validates",
+      "tests/test_validate_backlog.py::test_regression_d_b10_in_progress_with_d_b5_at_review_validates"
+    ],
+    "sha": "787463b5cdac1b9e1fad825f88e816870dff04c7",
+    "recorded_at_commit": "787463b5cdac1b9e1fad825f88e816870dff04c7"
   }
 }

@@ -496,6 +496,91 @@ def test_retired_statuses_rejected(tmp_path):
             assert exc.value.code == 1, f"'{status}' should be rejected"
 
 
+# --------------------------------------------------------------------------- #
+# E-B1: `review` satisfies a dependency (D-B5.B3)
+# --------------------------------------------------------------------------- #
+
+
+def _write_dependency_pair(
+    backlog_dir, items_dir, dep_id, dep_status, dependent_id, dependent_status
+):
+    """A two-item tree: `dependent_id` (status, depends on `dep_id`) / `dep_id` (status)."""
+    (backlog_dir / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        f"| {dep_id} | dependency | {dep_status} | — | — | [{dep_id}](backlog-items/{dep_id}.md) |\n"
+        f"| {dependent_id} | dependent | {dependent_status} | — | {dep_id} | "
+        f"[{dependent_id}](backlog-items/{dependent_id}.md) |\n"
+    )
+    (items_dir / f"{dep_id}.md").write_text(
+        f"# {dep_id}\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        f"| ID | {dep_id} |\n| Status | {dep_status} |\n| Workflow Step | complete |\n"
+    )
+    (items_dir / f"{dependent_id}.md").write_text(
+        f"# {dependent_id}\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        f"| ID | {dependent_id} |\n| Status | {dependent_status} |\n"
+        "| Workflow Step | complete |\n"
+        f"| Depends on | {dep_id} |\n"
+    )
+    (backlog_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+
+
+def test_in_progress_item_with_review_dependency_validates(tmp_path):
+    """An `in-progress` item whose dependency is `review` validates (D-B5.B3).
+
+    `D-B5` added `review` between `in-progress` and `done` and left the
+    satisfied-dependency set as `["done", "superseded"]`, which meant no item
+    could be worked on while its dependency awaited operator validation.
+    """
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+    _write_dependency_pair(backlog_dir, items_dir, "0-B1", "review", "0-B2", "in-progress")
+
+    errors = validate_backlog.validate_tree(str(tmp_path))
+    assert errors == [], f"expected no errors, got: {errors}"
+
+
+def test_in_progress_item_with_pending_dependency_still_fails(tmp_path):
+    """An `in-progress` item whose dependency is `pending` still fails, naming it.
+
+    The fix widens the satisfied set to `review`/`done`/`superseded`; it must
+    not relax the check for a dependency that has not even reached `review`.
+    """
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+    _write_dependency_pair(backlog_dir, items_dir, "0-B1", "pending", "0-B2", "in-progress")
+
+    errors = validate_backlog.validate_tree(str(tmp_path))
+    assert any("0-B2" in e and "0-B1" in e for e in errors), (
+        f"expected a dependency violation naming 0-B1, got: {errors}"
+    )
+
+
+def test_regression_d_b10_in_progress_with_d_b5_at_review_validates(tmp_path):
+    """Regression: the exact `D-B10`/`D-B5` pair from `cycle-e.md`'s "Sequencing"
+    reproduction — `D-B10` `in-progress` depending on `D-B5` at `review` — validates.
+
+    Before the fix, `python scripts/validate_backlog.py .` failed on the live
+    repo with exactly this pair:
+
+        Dependency violation: Item D-B10 is 'in-progress', but its dependency
+        'D-B5' is 'review' (must be 'done' or 'superseded').
+    """
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+    _write_dependency_pair(backlog_dir, items_dir, "D-B5", "review", "D-B10", "in-progress")
+
+    errors = validate_backlog.validate_tree(str(tmp_path))
+    assert errors == [], f"expected no errors, got: {errors}"
+
 
 # --------------------------------------------------------------------------- #
 # D-B7: the wiki subsystem is extracted from core
