@@ -168,6 +168,10 @@ item's entry, never by deleting another item's.
 **An agent must never write `done` and must never write a `Validated-by` value.** Both are
 the operator's. Set `review` and hand back.
 
+**`review` satisfies a dependency.** An item may be worked on while its dependencies sit at
+`review`, `done`, or `superseded` — requiring `done` would make every cycle self-blocking,
+since an agent may never write it.
+
 **Drift:** when an item is `review` or `done` with known issues, document the drift in the
 item's `## Notes`.
 
@@ -373,7 +377,7 @@ Startup checks, in order:
 
 1. Compile `SPEC.md`: `python scripts/compile_spec.py <b_item>`
 2. Read the B-item and `docs/megaplan/glossary.md`
-3. Confirm dependencies are `done`
+3. Confirm dependencies are `review`, `done`, or `superseded`
 4. Follow the workflow — red before green, unless `Verification: none` was declared at
    `document (pre)`
 5. Run `python scripts/megaplan.py check <b_item>` before advancing each step

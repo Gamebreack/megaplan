@@ -572,9 +572,9 @@ def validate_tree(project_root, run_verifier=False):
                         errors.append(
                             f"Dependency error for {item_id}: depends on '{dep}', which is not defined in the backlog index."
                         )
-                elif dep_status not in ["done", "superseded"]:
+                elif dep_status not in ["review", "done", "superseded"]:
                     errors.append(
-                        f"Dependency violation: Item {item_id} is '{index_status}', but its dependency '{dep}' is '{dep_status}' (must be 'done' or 'superseded')."
+                        f"Dependency violation: Item {item_id} is '{index_status}', but its dependency '{dep}' is '{dep_status}' (must be 'review', 'done', or 'superseded')."
                     )
 
         # Validate workflow step field (Karpathy Layer enforcement)

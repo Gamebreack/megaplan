@@ -54,7 +54,7 @@ explicitly.
 | D-B10 | Pre-commit hook enforces one commit per B-item | done | — | D-B5 | [D-B10](backlog-items/D-B10.md) |
 | D-B11 | Validate every `docs/megaplan/` tree in the repo | done | — | — | [D-B11](backlog-items/D-B11.md) |
 | D-B12 | Close-out fixes and end-to-end smoke test | done | — | D-B4, D-B5, D-B7, D-B9, D-B10, D-B11 | [D-B12](backlog-items/D-B12.md) |
-| E-B1 | `review` satisfies a dependency | pending | — | — | [E-B1](backlog-items/E-B1.md) |
+| E-B1 | `review` satisfies a dependency | review | — | — | [E-B1](backlog-items/E-B1.md) |
 | E-B2 | Every module the CLI imports is installed | pending | — | E-B1 | [E-B2](backlog-items/E-B2.md) |
 | E-B3 | The integrity manifest hashes what the framework owns | pending | — | E-B1 | [E-B3](backlog-items/E-B3.md) |
 | E-B4 | A fresh install can commit itself | pending | — | E-B1 | [E-B4](backlog-items/E-B4.md) |
