@@ -63,3 +63,4 @@ explicitly.
 | E-B7 | A collection error is per-test evidence | pending | — | E-B6 | [E-B7](backlog-items/E-B7.md) |
 | E-B8 | The hook runs the gate; validation is read-only; a timeout is not a failure | pending | — | E-B1 | [E-B8](backlog-items/E-B8.md) |
 | E-B9 | `Validated-by` must be operator-authored | pending | — | E-B1, E-B5 | [E-B9](backlog-items/E-B9.md) |
+| E-B10 | An unanswered question blocks early; a ruled failure is representable | pending | — | E-B1, E-B9 | [E-B10](backlog-items/E-B10.md) |
