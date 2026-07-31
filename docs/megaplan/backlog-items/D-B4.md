@@ -5,14 +5,15 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B4 |
-| Status | review |
+| Status | done |
 | Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 | Wiki-Impact | none |
 | Depends on | D-B1 |
 | Target | scripts/verify_workflow.py, scripts/compile_spec.py, templates/backlog-item.md, docs/methodology.md, AGENTS.md, tests/test_verify_workflow.py, tests/test_install_docs.py |
-| Last updated | 2026-07-30 |
+| Last updated | 2026-07-31 |
 
 ## Outcome
 
