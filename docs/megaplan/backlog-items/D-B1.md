@@ -5,14 +5,15 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B1 |
-| Status | review |
+| Status | done |
 | Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 | Wiki-Impact | none |
 | Depends on | — |
 | Target | `scripts/verify_workflow.py`, `scripts/validate_backlog.py`, `-scripts/megaplan/validate_backlog.py`, `tests/test_verify_workflow.py` |
-| Last updated | 2026-07-30 |
+| Last updated | 2026-07-31 |
 
 ## Outcome
 
