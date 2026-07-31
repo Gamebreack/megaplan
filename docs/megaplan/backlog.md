@@ -58,3 +58,4 @@ explicitly.
 | E-B2 | Every module the CLI imports is installed | pending | — | E-B1 | [E-B2](backlog-items/E-B2.md) |
 | E-B3 | The integrity manifest hashes what the framework owns | pending | — | E-B1 | [E-B3](backlog-items/E-B3.md) |
 | E-B4 | A fresh install can commit itself | pending | — | E-B1 | [E-B4](backlog-items/E-B4.md) |
+| E-B5 | A status change is read from `## Metadata`, not from a diff line | pending | — | E-B1 | [E-B5](backlog-items/E-B5.md) |
