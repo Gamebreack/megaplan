@@ -10,7 +10,7 @@
 | Owner | — |
 | Verification | TDD |
 | Depends on | E-B1 |
-| Target | `scripts/bootstrap.py`, `tests/test_bootstrap.py`, `tests/test_smoke_end_to_end.py` |
+| Target | `scripts/bootstrap.py`, `tests/test_bootstrap.py`, `tests/test_smoke_end_to_end.py`, `tests/test_install_docs.py` |
 | Last updated | 2026-07-31 |
 | Validated-by | — |
 
@@ -48,6 +48,45 @@ not the instance.
 | Integration | `tests/test_smoke_end_to_end.py` | `megaplan.py review <item>` exits 0 in the installed project and prints all five sections. |
 | Integration | `tests/test_smoke_end_to_end.py` | `test_finding_review_packet_is_not_installed_by_the_bootstrap` is inverted or removed, and the change is explained in `## Notes`. |
 
+## Amendment — 2026-07-31 (reviewer): `D-B12.B1` blocks this item's green gate
+
+The implementing agent reached `red`, wrote the correct one-line fix, and **stopped before
+committing green** because applying it fails a test belonging to a `done` item. It was right to
+stop, and right about why: the alternative was to edit `434` to `435` in `D-B12`'s LOC table,
+which is the same "restate the number to match what shipped" move the operator explicitly ruled
+against on 2026-07-31. Reviewer confirmed the diagnosis independently.
+
+### `D-B12.B1` — a historical measurement is asserted against the live tree
+
+`tests/test_install_docs.py:547-549` reads `D-B12`'s `<!-- core-loc -->` table — a measurement
+taken *at the commit that closed D-B12* — and asserts each figure equals the **current**
+`wc -l` of that file. The table is a historical record; the assertion treats it as a live
+invariant. The effect is that **all nine core scripts are frozen**: any change to any of them
+fails the suite. `E-B2` is simply the first item since `D-B12` to change one, which is why this
+never fired before. `E-B3`, `E-B4`, `E-B5`, `E-B6`, `E-B7`, `E-B8`, `E-B9` and `E-B11` all touch
+those files and would each have hit it in turn.
+
+Reproduction: add `"review_packet.py"` to `SCRIPT_FILES` in `scripts/bootstrap.py`, then
+`python -m pytest -q tests/test_install_docs.py` →
+`AssertionError: scripts/bootstrap.py: table says 434, file has 435`.
+
+**Why this is fixed inside `E-B2` rather than as its own item.** It is not an independent
+deliverable — it is a precondition for `E-B2`'s own green gate, and no other item can pass
+while `E-B2`'s red tests stand. Splitting it would mean reverting correct, verified work to
+satisfy a formality. Cycle D set the precedent for reviewer amendments that widen an item
+mid-flight (`D-B6`, `D-B7`, `D-B9`). Scope is widened deliberately and on the record.
+
+- [ ] Keep the arithmetic check (the table's rows must sum to its stated total) — that is the
+      part the test's own docstring is about, and it is timeless.
+- [ ] Replace the live-file comparison with one against **`D-B12`'s closing commit**, so the
+      test still proves the recorded measurement was not falsified, without freezing the tree.
+      Resolve that commit from history rather than hard-coding a SHA where practical; if a SHA
+      must be pinned, say so in `## Notes` and explain why.
+- [ ] **Class check**: find any other test that asserts a value recorded in a closed item's
+      documentation against the live tree. Record what the search found, including "nothing
+      further". A test that pins history to the present will block every future item that
+      touches the same file, silently, one item at a time.
+
 ## Verification & Acceptance Criteria
 
 - [ ] In a fresh install, `python scripts/megaplan/megaplan.py review <item>` exits 0 with no
@@ -55,9 +94,15 @@ not the instance.
 - [ ] The import walk covers lazy imports — demonstrate by adding a throwaway lazy import in
       a scratch branch and showing the test fails. Describe the demonstration in `## Notes`.
 - [ ] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
+- [ ] Changing a core script's line count no longer breaks the suite. Demonstrate: after the
+      fix, add and remove a blank line in `scripts/bootstrap.py` and show the suite green both
+      times. Paste both runs.
 - [ ] Status `review` in both files, same commit.
 
 ## Traceability
+
+- Also fixes `D-B12.B1`, filed by this item's own implementing agent on 2026-07-31
+  and folded in by reviewer amendment above.
 
 - Fixes: `D-B6.B2` (high). Filed by `D-B12`.
 - Root cause is a gap in `D-B6`'s specification — the reviewer's — which never said the new
