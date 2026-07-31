@@ -324,12 +324,19 @@ def test_example_project_backlog_valid():
             assert e.code == 0, f"Expected exit code 0, got {e.code}"
 
 
-def test_d_b5_at_review_declares_an_empty_validated_by(tmp_path):
-    """D-B12, operator decision 2: at `review` the field must be empty.
+def test_d_b5_declares_a_validated_by_consistent_with_its_status(tmp_path):
+    """`D-B5.md` declares the field it introduced, consistently with its status.
 
-    `D-B5.md` carried no `Validated-by` row at all, so the field the item itself
-    introduced was absent from the item that introduced it. It is now declared
-    and empty, and the real file still validates.
+    `D-B5.md` originally carried no `Validated-by` row at all, so the field the
+    item itself introduced was absent from the item that introduced it. `D-B12`
+    declared it. The invariant is that the row exists and agrees with the
+    status — empty at `review`, populated at `done` — and that the real file
+    validates.
+
+    Renamed and de-pinned on 2026-07-31. The previous version asserted the live
+    status was `review`, which broke the moment the operator validated Cycle D.
+    A test that pins a status pins a moment; the invariant is the agreement
+    between the two fields, and that is what is asserted now.
 
     The real `D-B5.md` is copied into a throwaway tree rather than validated in
     place: `validate_tree` runs the project's test suite for any `in-progress`
@@ -346,11 +353,17 @@ def test_d_b5_at_review_declares_an_empty_validated_by(tmp_path):
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     real = os.path.join(repo_root, "docs", "megaplan", "backlog-items", "D-B5.md")
     meta = parse_detail_metadata(real)
-    assert meta.get("status") == "review", meta.get("status")
+    status = meta.get("status")
     assert "validated-by" in meta, "D-B5.md declares no Validated-by row"
-    assert meta["validated-by"] in ("—", "-"), (
-        f"D-B5 is at review, so Validated-by must be empty: {meta['validated-by']!r}"
-    )
+    validated_by = meta["validated-by"]
+    if status == "done":
+        assert validated_by not in ("—", "-", ""), (
+            "D-B5 is done, so Validated-by must carry the operator's value"
+        )
+    else:
+        assert validated_by in ("—", "-"), (
+            f"D-B5 is not done, so Validated-by must be empty: {validated_by!r}"
+        )
 
     megaplan_dir = tmp_path / "docs" / "megaplan"
     (megaplan_dir / "backlog-items").mkdir(parents=True)
@@ -359,7 +372,7 @@ def test_d_b5_at_review_declares_an_empty_validated_by(tmp_path):
         "# Backlog\n\n## Index\n\n"
         "| ID | Title | Status | Owner | Depends on | Detail |\n"
         "|----|-------|--------|-------|------------|--------|\n"
-        "| D-B5 | review status and the Validated-by gate | review | — | — | "
+        f"| D-B5 | review status and the Validated-by gate | {status} | — | — | "
         "[D-B5](backlog-items/D-B5.md) |\n"
     )
     (megaplan_dir / "glossary.md").write_text(
