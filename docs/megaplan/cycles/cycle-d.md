@@ -1288,10 +1288,14 @@ into `## Notes`.
 
 - [x] **Twelve** items at `review`, each commit naming exactly one B-item. D-B12 took five
       (`document (pre)`, red, green, blue, `document (post)`).
-- [x] The three defects listed in D-B12's Scope are closed. The fourth scope bullet — core
-      `scripts/*.py` LOC — is **measured and recorded, box left open**: 3,427 lines over nine
+- [ ] The three defects listed in D-B12's Scope are closed. The fourth scope bullet — core
+      `scripts/*.py` LOC — is **measured, recorded, and ruled NOT MET**: 3,427 lines over nine
       files against 3,251 over ten at `17a1977`, with 3,963 tracked lines deleted across the
-      cycle. Whether that meets "net reduction of ~1,400 LOC" is the operator's call.
+      cycle. Core **grew by 176 lines** where the cycle set out to cut ~1,400, and is over the
+      corrected ≤ 3,100 cap set above. **Operator ruling, 2026-07-31: the cycle missed this
+      target.** Restating the cap a third time was offered and declined — a number rewritten
+      each cycle to match what shipped is not a constraint. Cycle D closes with one criterion
+      honestly failed.
 - [x] The installed product was driven end to end for the first time
       (`tests/test_smoke_end_to_end.py`, 32 assertions): every gate in D-B12's blocking list
       observed blocking and then passing, with transcripts in that item's Notes.
