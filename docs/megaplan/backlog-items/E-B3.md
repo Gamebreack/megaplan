@@ -37,6 +37,28 @@ does not own has changed. The trust check reports tampering; it stops reporting 
 - [ ] A missing user-owned file is still an error — presence is checked, content is not.
 - [ ] Update the README's description of what `selftest` proves. It currently over-claims.
 
+**Folded in 2026-07-31 (reviewer): a fresh install can be born with a stale `AGENTS.md`.**
+Found while scaffolding this cycle; full diagnosis in `cycles/cycle-e.md`, "Findings from
+scaffolding this cycle", finding 3. It belongs here because the bullet above makes this item
+the owner of the relationship between installed-file integrity and the freshness gate.
+
+- [ ] **An installed project's freshness verdict must not be inherited from the machine that
+      built it.** `scripts/bootstrap.py:170` copies with `shutil.copy2`, which preserves
+      mtimes, so `AGENTS.md` and `docs/methodology.md` arrive carrying the framework
+      checkout's timestamps. `check_agents_freshness` (`scripts/verify_workflow.py:186`)
+      then compares them with `>`. A brand-new project can therefore fail its first
+      `document (pre) → red` gate with `AGENTS.md is stale`, having done nothing wrong.
+      Fix at the install boundary: after layout, stamp the generated artifact newer than its
+      source. Do **not** weaken the comparison to `>=` — that hides real staleness within
+      the same second.
+- [ ] **Tests that run gates against `FRAMEWORK_REPO` must not inherit this working tree's
+      mtimes.** `tests/test_verify_workflow.py::test_the_same_gates_pass_against_the_current_d_b4`
+      runs the real `document-post` gate against this repo, so
+      `touch docs/methodology.md` — no content change, nothing in `git status` — reddens the
+      suite. Convert it, and any sibling with the same shape, to operate on a fixture copy
+      with controlled timestamps. **Find the siblings**: this is a class fix, per cycle
+      rule 5.
+
 ## Non-goals
 
 - Signing, checksums-of-checksums, or any cryptographic identity.
@@ -60,6 +82,13 @@ does not own has changed. The trust check reports tampering; it stops reporting 
 - [ ] Tampering with an installed script is still caught. Paste that transcript too.
 - [ ] `test_finding_selftest_fails_after_the_first_legitimate_edit` is inverted, and the
       inversion is explained in `## Notes`.
+- [ ] **The intermittent smoke failure is gone.** Run the full suite **20 consecutive times**
+      and paste the tally. Before this item, the four
+      `tests/test_smoke_end_to_end.py` failures listed in `cycles/cycle-e.md` finding 3
+      appeared roughly one run in six. Fewer than 20 runs does not distinguish a fix from
+      luck.
+- [ ] `touch docs/methodology.md && python -m pytest -q` passes. Paste it. This is the
+      one-line reproduction of the second half of the fold.
 - [ ] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
 - [ ] Status `review` in both files, same commit.
 
