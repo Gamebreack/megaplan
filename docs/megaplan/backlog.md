@@ -49,7 +49,7 @@ explicitly.
 | D-B5 | `review` status and the `Validated-by` gate | done | — | D-B4 | [D-B5](backlog-items/D-B5.md) |
 | D-B6 | `megaplan review` — the operator's review packet | done | — | D-B3, D-B5 | [D-B6](backlog-items/D-B6.md) |
 | D-B7 | Extract Layer 3 / the AI wiki | done | — | — | [D-B7](backlog-items/D-B7.md) |
-| D-B8 | Bootstrap by clone-and-copy; delete `bootstrap.ps1` | review | — | D-B2, D-B7 | [D-B8](backlog-items/D-B8.md) |
+| D-B8 | Bootstrap by clone-and-copy; delete `bootstrap.ps1` | done | — | D-B2, D-B7 | [D-B8](backlog-items/D-B8.md) |
 | D-B9 | Collapse `SKILL.md` to a pointer; single-source `AGENTS.md` | review | — | D-B7 | [D-B9](backlog-items/D-B9.md) |
 | D-B10 | Pre-commit hook enforces one commit per B-item | review | — | D-B5 | [D-B10](backlog-items/D-B10.md) |
 | D-B11 | Validate every `docs/megaplan/` tree in the repo | review | — | — | [D-B11](backlog-items/D-B11.md) |

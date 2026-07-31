@@ -5,14 +5,14 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B8 |
-| Status | review |
+| Status | done |
 | Workflow Step | document (post) |
 | Owner | — |
 | Verification | TDD |
 | Depends on | D-B2, D-B7 |
 | Target | `scripts/bootstrap.py`, `-scripts/bootstrap.ps1`, `tests/test_bootstrap.py`, `tests/test_install_docs.py`, `README.md`, `docs/methodology.md` |
-| Last updated | 2026-07-30 |
-| Validated-by | — |
+| Last updated | 2026-07-31 |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 
 ## Outcome
 
