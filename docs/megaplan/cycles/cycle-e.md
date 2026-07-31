@@ -551,7 +551,7 @@ TDD stops being the case the gate cannot track.
 
 ---
 
-## E-B8: validation is read-only, and a timeout is not a failure
+## E-B8: the hook runs the gate; validation is read-only; a timeout is not a failure
 
 | Field | Value |
 |-------|-------|
@@ -566,29 +566,56 @@ TDD stops being the case the gate cannot track.
 
 ### Outcome
 
-Validating the record does not execute the project. The pre-commit hook stops costing a full
-suite run per commit, stops recursing when a test validates its own repo, and stops reporting
-a 120-second timeout as "Tests failed".
+Validating the record does not execute the project — and the pre-commit hook runs the real
+gate instead of getting test execution as an accidental side effect of validation. A commit
+proves *more* than it does today, not less. The recursion, the per-commit cost hidden inside
+a validator, and the timeout-reported-as-failure all go away.
+
+**Operator decision, 2026-07-31.** Offered three routes — accept a weaker hook, have the hook
+run `check`, or fix only the timeout reporting — the operator chose **the hook runs `check`**,
+accepting that every commit gets slower.
+
+### Why the naive version of this is wrong
+
+"Run the suite on every commit" fails at `red`, where the suite is *supposed* to fail. The
+step gate already encodes what each step expects, which is exactly why the hook must invoke
+`check` — the gate — rather than the test command directly.
+
+### Live evidence, 2026-07-31
+
+While closing Cycle D, twelve consecutive commits landed on a **red suite**. Every one passed
+the pre-commit hook, because the hook runs `validate_backlog`, and no item was `in-progress`,
+so nothing executed the tests. The breakage was found only because the reviewer ran `pytest`
+by hand afterwards. This item is the fix for that, and the scenario is a required test.
 
 ### Scope
 
 - [ ] `validate_tree` checks the record only. Remove the workflow-gate execution from the
-      `in-progress` branch. The gate keeps running where it belongs: `megaplan check`, which
-      is what an agent invokes to advance a step, and where the suite must pass anyway.
-- [ ] **State the enforcement cost honestly** in `## Notes` and in `docs/methodology.md`: a
-      commit no longer proves the gate passed. If that is judged too weak, the alternative is
-      a hook that runs `check` rather than `validate` — but that is a different design and
-      needs its own item, not a silent substitution here.
+      `in-progress` branch. Validation becomes a pure function of the files — which is what
+      makes it safe to call from a test, from the hook, and from itself.
+- [ ] The pre-commit hook runs **`megaplan check`** for the active item, in addition to
+      `validate_backlog --all`. The gate is invoked deliberately, at a defined point, with
+      its own error messages — not reached sideways through a validator.
+- [ ] **When no item is `in-progress`**, the hook still requires the project's test suite to
+      pass. This is the case that let twelve red commits through on 2026-07-31, and it is the
+      only part of this item that is not a straight refactor.
+- [ ] **When more than one item is `in-progress`**, check each. Define and document the
+      behaviour rather than leaving it to whichever the walker finds first.
 - [ ] `run_command` distinguishes a timeout from a non-zero exit. A timeout reports
       `test command timed out after <n>s` and never `Tests failed`. A false failure that
       names the wrong cause is worse than no check.
 - [ ] Make the timeout configurable alongside the test command, with the current 120s as the
       default. Measured in `D-B12`: a 15.6-second validation took 120.1 seconds and failed.
+- [ ] **Record the cost honestly** in `docs/methodology.md`: every commit now runs the suite,
+      and on a large project that is seconds to minutes. `[megaplan skip]` remains the
+      documented hatch, and the configurable timeout is the documented adjustment. Do not
+      add a second, quieter bypass.
 
 ### Non-goals
 
-- Changing what `megaplan check` runs, or when.
+- Changing what `megaplan check` asserts at any step.
 - Raising the default timeout without making it configurable.
+- A `--no-verify`-style bypass beyond the existing `[megaplan skip]`.
 
 ### Test plan
 
@@ -596,23 +623,30 @@ a 120-second timeout as "Tests failed".
 |-------|------|--------|
 | Unit | `tests/test_validate_backlog.py` | `validate_tree` on an `in-progress` item runs no subprocess. |
 | Unit | `tests/test_validate_backlog.py` | A test that validates its own repo does not recurse. |
+| Unit | `tests/test_setup_hooks.py` | The pre-commit hook invokes `check` for an `in-progress` item and blocks when the gate fails. |
+| Unit | `tests/test_setup_hooks.py` | With an item at `red`, a legitimately failing suite does **not** block the commit. |
+| Unit | `tests/test_setup_hooks.py` | **Regression for 2026-07-31**: with no item `in-progress` and a failing suite, the commit is blocked. |
+| Unit | `tests/test_setup_hooks.py` | Two `in-progress` items: both are checked, per the documented behaviour. |
 | Unit | `tests/test_verify_workflow.py` | A timed-out command reports a timeout, not a test failure. |
 | Unit | `tests/test_verify_workflow.py` | The timeout is read from configuration, default 120s. |
-| Unit | `tests/test_install_docs.py` | `docs/methodology.md` states that a commit does not prove the gate passed. |
+| Unit | `tests/test_install_docs.py` | `docs/methodology.md` records the per-commit cost and the hatch. |
 
 ### Verification & Acceptance Criteria
 
-- [ ] `time python scripts/validate_backlog.py .` with an `in-progress` item completes in
-      well under the old 120s and passes. Paste both timings.
+- [ ] `time python scripts/validate_backlog.py .` with an `in-progress` item runs no
+      subprocess and completes in well under the old 120s. Paste both timings.
+- [ ] Reproduce 2026-07-31: break a test, commit with no item `in-progress`, and show the
+      hook refusing. Paste the transcript.
+- [ ] Show a commit at `red` with a failing suite still succeeding. Paste that too — this is
+      the case the naive design gets wrong.
 - [ ] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
 - [ ] Status `review` in both files, same commit.
 
 ### Traceability
 
 - Fixes: `D-B3.B4` (medium). Filed by `D-B12`.
-- **This item weakens an enforcement point on purpose.** Flagged for the operator: if a
-  commit must continue to prove the gate passed, say so at scoping time and this item becomes
-  "the hook runs `check`" instead.
+- Also closes the hole that let twelve red commits land on 2026-07-31, which was not among
+  the ten filed bugs because it was created by the validation itself.
 
 ---
 
@@ -863,13 +897,21 @@ the documented one-liner and watched it work.
 
 ### Scope
 
-- [ ] **Push first.** Everything above must be on `main` before this item can mean anything;
-      the operator's standing decision is that the push happens after Cycle E's fixes land.
-      This item is the reason the push is not the last step.
-- [ ] Run the documented `curl … main/scripts/bootstrap.py | python3 -` install once, by
-      hand, into a scratch directory, and paste the full transcript into `## Notes`.
+- [ ] **Push to a branch, not to `main`** — operator decision, 2026-07-31. Publish the cycle
+      to a non-default branch and verify against that. `main` continues to serve the old code
+      until the verification passes, so a broken front door is never what the documented URL
+      hands a stranger. This is what makes the ordering safe: the real clone path gets
+      exercised without publishing anything unverified.
+- [ ] Install from the published branch with `--ref <branch>`, which drives
+      `clone_framework` and the real network round trip. Paste the full transcript into
+      `## Notes`.
+- [ ] Run the documented `curl … /<branch>/scripts/bootstrap.py | python3 -` form as well —
+      the pipe-to-stdin path has its own argument handling and is what the README shows.
 - [ ] Re-run the `D-B12` smoke lifecycle against **that** install — the one produced by the
       real front door — and confirm every gate blocks and passes as it does locally.
+- [ ] **Only then merge to `main`**, and re-run the plain `curl … main/…` one-liner once as
+      the final act of the cycle. Paste that transcript too: the branch install proves the
+      mechanism, and this proves the thing the README actually says.
 - [ ] Add a smoke variant that installs via `clone_framework` against a **local bare repo**
       fixture, so the clone path is covered by the automated suite from then on. The
       network-dependent run stays manual; the clone path does not.
@@ -946,19 +988,41 @@ So the test for this cycle is not "the bugs are fixed". It is:
    commands specifically to measure this. One was found in Cycle D — by a human, during
    validation, not by any gate.
 
-## Open questions for the operator
+## Operator decisions — settled 2026-07-31, before any item started
 
-Under this cycle's rule 3 these must be answered **before** the first item starts, not parked
-in a checkbox.
+Rule 3 says these are answered before work begins rather than parked in a checkbox. All five
+were put to the operator at scoping time and answered.
 
-1. **Sequencing (a) or (b)** — see *Sequencing* above. Does Cycle D get validated to `done`
-   first, or does `E-B1` clear the deadlock?
-2. **`E-B8` weakens an enforcement point on purpose.** After it, a commit no longer proves
-   the workflow gate passed. Accept, or should the pre-commit hook run `check` instead of
-   `validate` — a different and larger design?
-3. **`E-B9` is not among the ten** filed bugs; it is the mechanism half of `Validated-by`.
-   In or out?
-4. **`E-B10` Part 2** (`[~]`, ruled-unmet) is new since the scoping decision. In or out?
-5. **`E-B12`'s push ordering.** This plan puts the push *before* the last item, because the
-   documented front door cannot be tested until the code is published. That is a change to
-   the standing "push after Cycle E" decision — confirm it.
+1. **Sequencing: both (a) and (b).** Cycle D was validated to `done` the same day — all
+   twelve items, under a one-time authorization recorded in `cycles/cycle-d.md`. The
+   dependency deadlock is therefore not blocking Cycle E. **`E-B1` stays first anyway**: the
+   defect is real, it will block the next cycle and every cycle after it, and it is cheap.
+   Its urgency dropped; its position did not.
+2. **`E-B8`: the hook runs `check`.** The operator declined the weaker hook and the
+   timeout-only fix, accepting slower commits in exchange for a commit that keeps proving
+   something. The item was rewritten accordingly — including the case the naive version gets
+   wrong (`red`, where the suite is meant to fail) and the case that actually bit
+   (no item `in-progress`, so nothing ran the tests at all).
+3. **`E-B9` is in.** `Validated-by` authorship is enforced.
+4. **`E-B10` Part 2 is in.** The `[~]` ruled-unmet marker is built, and `D-B12`'s core-LOC
+   bullet is its first real use.
+5. **`E-B12`: push to a branch, verify, then merge.** The operator chose this over pushing
+   to `main` first and over deferring the real install to Cycle F. `main` keeps serving the
+   old code until the front door is proven, so the documented URL never hands a stranger a
+   broken install. The scope was rewritten to match.
+
+`D-B3.B5` — the checked-but-false criterion found while validating Cycle D — is also in,
+inside `E-B11`.
+
+## What Cycle E inherits that is not a filed bug
+
+Recorded so it is not rediscovered:
+
+1. **Twelve `Validated-by` values are agent-transcribed and known to be.** `E-B9` must not
+   grandfather them silently alongside `pre-D-B5 legacy`. See `cycles/cycle-d.md`, "The
+   obligation this creates on Cycle E".
+2. **Cycle D's smoke test never touched the clone path.** `E-B12` closes it.
+3. **A test that pins a status pins a moment.** `test_d_b5_at_review_declares_an_empty_validated_by`
+   asserted D-B5 was at `review`; validating the cycle broke it. It was de-pinned to assert
+   the invariant instead — that `Status` and `Validated-by` agree. Worth watching for the
+   same shape elsewhere when items move.
