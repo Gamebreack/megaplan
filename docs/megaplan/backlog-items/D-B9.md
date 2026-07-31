@@ -5,14 +5,14 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B9 |
-| Status | review |
+| Status | done |
 | Workflow Step | document (post) |
 | Owner | — |
 | Verification | TDD |
 | Depends on | D-B7 |
 | Target | `docs/methodology.md`, `scripts/compile_agents.py`, `AGENTS.md`, `skills/megaplan/SKILL.md`, `scripts/verify_workflow.py`, `scripts/bootstrap.py`, `tests/test_compile_agents.py`, `tests/test_install_docs.py`, `tests/test_verify_workflow.py`, `tests/test_bootstrap.py`, `README.md`, `docs/megaplan/adr/004-agent-facing-docs-are-generated.md` |
-| Last updated | 2026-07-30 |
-| Validated-by | — |
+| Last updated | 2026-07-31 |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 
 ## Outcome
 
