@@ -5,14 +5,15 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B3 |
-| Status | review |
+| Status | done |
 | Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 | Wiki-Impact | none |
 | Depends on | D-B1 |
 | Target | `scripts/verify_workflow.py`, `docs/megaplan/.workflow-state.json`, `templates/backlog-item.md`, `AGENTS.md`, `docs/methodology.md`, `docs/megaplan/adr/002-red-green-observed.md`, `docs/megaplan/glossary.md`, `tests/test_verify_workflow.py`, `tests/test_validate_backlog.py`, `tests/test_install_docs.py` |
-| Last updated | 2026-07-30 |
+| Last updated | 2026-07-31 |
 
 ## Outcome
 
