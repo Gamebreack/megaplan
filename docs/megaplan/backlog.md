@@ -43,7 +43,7 @@ explicitly.
 | C-B4 | Runnable sample project with source & tests | done | — | C-B2, C-B3 | [C-B4](backlog-items/C-B4.md) |
 | C-B5 | Dedicated unit test suite expansion | done | — | C-B1, C-B3 | [C-B5](backlog-items/C-B5.md) |
 | D-B1 | `os.path.isabs` fix and `check --project-dir` coverage | done | — | — | [D-B1](backlog-items/D-B1.md) |
-| D-B2 | Remove the committed self-install; framework repo explicitly exempt | review | — | — | [D-B2](backlog-items/D-B2.md) |
+| D-B2 | Remove the committed self-install; framework repo explicitly exempt | done | — | — | [D-B2](backlog-items/D-B2.md) |
 | D-B3 | Red/green evidence gates; verifier always on | review | — | D-B1 | [D-B3](backlog-items/D-B3.md) |
 | D-B4 | Claim gates — checkboxes and `Target` paths | review | — | D-B1 | [D-B4](backlog-items/D-B4.md) |
 | D-B5 | `review` status and the `Validated-by` gate | review | — | D-B4 | [D-B5](backlog-items/D-B5.md) |

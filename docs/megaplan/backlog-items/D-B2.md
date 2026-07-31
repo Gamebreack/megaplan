@@ -5,14 +5,15 @@
 | Field | Value |
 |-------|-------|
 | ID | D-B2 |
-| Status | review |
+| Status | done |
 | Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
+| Validated-by | operator-authorized 2026-07-31 (agent-transcribed) |
 | Wiki-Impact | none |
 | Depends on | — |
 | Target | `-scripts/megaplan/`, `-docs/megaplan/methodology.md`, `-docs/megaplan/.integrity-manifest.json`, `scripts/verify_workflow.py`, `scripts/setup_hooks.py`, `.gitignore`, `README.md` |
-| Last updated | 2026-07-30 |
+| Last updated | 2026-07-31 |
 
 ## Outcome
 
