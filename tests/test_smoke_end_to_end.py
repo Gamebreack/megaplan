@@ -733,13 +733,12 @@ def test_first_commit_of_a_fresh_install_succeeds_without_skip_token(smoke):
     assert smoke.rc("commit-install-bare") == 0, out
 
 
-def test_finding_an_empty_suite_satisfies_the_red_gate(smoke):
-    """D-B3.B2: `pytest` exit 5 (no tests collected) reads as an observed failure."""
+def test_empty_suite_fails_red_gate(smoke):
+    """E-B6, fixing D-B3.B2: `pytest` exit 5 (no tests collected) is not an observed failure and blocks red gate."""
     assert smoke.rc("empty-suite-pytest") == 5, smoke.out("empty-suite-pytest")
     label = "red-gate-on-empty-suite"
-    assert smoke.rc(label) == 0, smoke.out(label)
-    assert "GATE PASSED" in smoke.out(label)
-    assert "per-test tracking unavailable" in smoke.out(label), smoke.out(label)
+    assert smoke.rc(label) != 0, smoke.out(label)
+    assert "the suite ran no tests at all" in smoke.out(label), smoke.out(label)
 
 
 def test_finding_a_collection_error_records_no_per_test_evidence(smoke):

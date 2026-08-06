@@ -494,7 +494,7 @@ def test_red_gate_succeeds_on_failing_suite_and_writes_state(tmp_path):
 
     failing_output = "FAILED tests/test_foo.py::test_bar - AssertionError"
     with patch("verify_workflow.get_test_command", return_value="pytest"), \
-         patch("verify_workflow.run_command", return_value=(False, failing_output, "")):
+         patch("verify_workflow.run_command_full", return_value=(False, failing_output, "", 1)):
         errors = verify_workflow.check_step_gate("document-pre", str(item), str(tmp_path))
         assert errors == []
         state = verify_workflow.load_workflow_state(str(tmp_path))
@@ -502,6 +502,34 @@ def test_red_gate_succeeds_on_failing_suite_and_writes_state(tmp_path):
         assert state["0-B1"]["step"] == "red"
         assert state["0-B1"]["test_cmd"] == "pytest"
         assert "tests/test_foo.py::test_bar" in state["0-B1"]["failing"]
+
+
+def test_empty_suite_fails_red_gate_with_no_tests_message(tmp_path):
+    """E-B6: A project with no test files (pytest exit 5) fails red with the no-tests message."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document (pre) |\n")
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    (tmp_path / "SPEC.md").write_text("SPEC for 0-B1.md\n")
+
+    empty_output = "NO TESTS RAN\nExit code: 5"
+    with patch("verify_workflow.get_test_command", return_value="pytest"), \
+         patch("verify_workflow.run_command_full", return_value=(False, empty_output, "", 5)):
+        errors = verify_workflow.check_step_gate("document-pre", str(item), str(tmp_path))
+        assert errors == ["red requires a failing test; the suite ran no tests at all"]
+
+
+def test_unrecognized_runner_empty_suite_fallback(tmp_path):
+    """E-B6: An unrecognized runner with 0 tests output fails red with the no-tests message."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document (pre) |\n")
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    (tmp_path / "SPEC.md").write_text("SPEC for 0-B1.md\n")
+
+    output = "Executed custom_test_runner\nResult: 0 tests executed"
+    with patch("verify_workflow.get_test_command", return_value="custom_test_runner"), \
+         patch("verify_workflow.run_command_full", return_value=(False, output, "", 1)):
+        errors = verify_workflow.check_step_gate("document-pre", str(item), str(tmp_path))
+        assert errors == ["red requires a failing test; the suite ran no tests at all"]
 
 
 def test_green_gate_blocks_without_red_record(tmp_path):

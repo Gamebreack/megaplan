@@ -111,16 +111,21 @@ def get_next_step(current_step):
     return None
 
 
-def run_command(cmd, cwd=None):
+def run_command_full(cmd, cwd=None):
     try:
         result = subprocess.run(
             cmd, shell=True, capture_output=True, text=True, timeout=120, cwd=cwd
         )
-        return result.returncode == 0, result.stdout, result.stderr
+        return result.returncode == 0, result.stdout, result.stderr, result.returncode
     except subprocess.TimeoutExpired:
-        return False, "", "Command timed out after 120 seconds"
+        return False, "", "Command timed out after 120 seconds", -1
     except Exception as e:
-        return False, "", str(e)
+        return False, "", str(e), -1
+
+
+def run_command(cmd, cwd=None):
+    success, stdout, stderr, _ = run_command_full(cmd, cwd=cwd)
+    return success, stdout, stderr
 
 
 def check_layer1_spec(b_item_path, repo_root):
@@ -469,6 +474,33 @@ def evaluate_target_paths(repo_root, target_val, item_id=""):
     return errors, warnings
 
 
+RUNNER_EMPTY_SUITE_RULES = {
+    "pytest": lambda code, out: code == 5 or "collected 0 items" in out or "no tests ran" in out,
+    "npm": lambda code, out: "no tests found" in out or "0 passing" in out or "0 tests" in out,
+    "cargo": lambda code, out: "running 0 tests" in out,
+    "go": lambda code, out: "[no test files]" in out or "no tests to run" in out,
+    "unittest": lambda code, out: "ran 0 tests" in out,
+}
+
+
+def is_empty_test_suite(cmd, returncode, stdout, stderr):
+    """Return True if the test runner reported an empty test suite (no tests ran/collected)."""
+    output = ((stdout or "") + "\n" + (stderr or "")).lower()
+    tool_type = get_tool_type(cmd)
+
+    if tool_type in RUNNER_EMPTY_SUITE_RULES:
+        if RUNNER_EMPTY_SUITE_RULES[tool_type](returncode, output):
+            return True
+    elif "pytest" in cmd:
+        if RUNNER_EMPTY_SUITE_RULES["pytest"](returncode, output):
+            return True
+
+    if any(phrase in output for phrase in ("0 tests", "no tests found", "no test files", "0 collected", "0 passing, 0 failing")):
+        return True
+
+    return False
+
+
 def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
     errors = []
 
@@ -494,7 +526,9 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
     if current_step == "document-pre":
         spec_errors = check_layer1_spec(b_item_path, repo_root)
         errors.extend(spec_errors)
-        errors.extend(check_agents_freshness(repo_root))
+
+        fresh_errors = check_agents_freshness(repo_root)
+        errors.extend(fresh_errors)
 
         if verification_mode == "none":
             notes = parse_markdown_section(item_content, "Notes")
@@ -517,10 +551,14 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
             if not cmd:
                 errors.append("Gate FAIL: No test runner found for project.")
             else:
-                success, stdout, stderr = run_command(cmd, cwd=repo_root)
+                success, stdout, stderr, code = run_command_full(cmd, cwd=repo_root)
                 if success:
                     errors.append(
                         "red requires a failing test — the suite currently passes. Write the test first."
+                    )
+                elif is_empty_test_suite(cmd, code, stdout, stderr):
+                    errors.append(
+                        "red requires a failing test; the suite ran no tests at all"
                     )
                 else:
                     failing = parse_failing_node_ids(cmd, stdout, stderr)

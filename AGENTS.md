@@ -79,10 +79,12 @@ item's entry, never by deleting another item's.
 ### Security & Exceptions
 - **Sandbox rule:** all execution, verification and test commands MUST run inside an
   isolated sandbox.
+- **Empty suite rule:** a project or deliverable with no unit tests cannot pass `red` (`red requires a failing test; the suite ran no tests at all`). `Verification: none` is the pre-declared route for work that genuinely has no unit test.
 - **Non-TDD escape:** `Verification: none` bypasses red/green. It is valid only when
   declared during `document (pre)`, before any code, and the item's `## Notes` documents
   the manual validation commands and their output. An item with `Verification: none` may
   not claim TDD anywhere. Adding it after `red` is rejected.
+- **Unrecognized runner fallback:** auto-detected test runners use per-runner empty-suite properties (e.g. `pytest` exit code 5); unrecognized custom runners inspect output for zero-test markers, or fall back to treating any non-zero exit code as a failing test suite.
 
 ## Status vocabulary
 | Status | Meaning |

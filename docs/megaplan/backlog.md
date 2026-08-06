@@ -59,7 +59,7 @@ explicitly.
 | E-B3 | The integrity manifest hashes what the framework owns | review | — | E-B1 | [E-B3](backlog-items/E-B3.md) |
 | E-B4 | A fresh install can commit itself | review | — | E-B1 | [E-B4](backlog-items/E-B4.md) |
 | E-B5 | A status change is read from `## Metadata`, not from a diff line | review | — | E-B1 | [E-B5](backlog-items/E-B5.md) |
-| E-B6 | A suite that ran no tests is not a red | pending | — | E-B1 | [E-B6](backlog-items/E-B6.md) |
+| E-B6 | A suite that ran no tests is not a red | review | — | E-B1 | [E-B6](backlog-items/E-B6.md) |
 | E-B7 | A collection error is per-test evidence | pending | — | E-B6 | [E-B7](backlog-items/E-B7.md) |
 | E-B8 | The hook runs the gate; validation is read-only; a timeout is not a failure | pending | — | E-B1 | [E-B8](backlog-items/E-B8.md) |
 | E-B9 | `Validated-by` must be operator-authored | pending | — | E-B1, E-B5 | [E-B9](backlog-items/E-B9.md) |

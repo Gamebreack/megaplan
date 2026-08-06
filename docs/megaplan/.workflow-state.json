@@ -186,5 +186,17 @@
     ],
     "sha": "e7e532050f242d5444a76986bbac9aa91f0eb1c8",
     "recorded_at_commit": "e7e532050f242d5444a76986bbac9aa91f0eb1c8"
+  },
+  "E-B6": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_verify_workflow.py::test_empty_suite_fails_red_gate_with_no_tests_message",
+      "tests/test_verify_workflow.py::test_unrecognized_runner_empty_suite_fallback",
+      "tests/test_smoke_end_to_end.py::test_empty_suite_fails_red_gate"
+    ],
+    "sha": "d93388da5830ec12b5fb6e1bf79ff842aef2ecf4",
+    "recorded_at_commit": "d93388da5830ec12b5fb6e1bf79ff842aef2ecf4"
   }
 }
