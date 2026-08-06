@@ -163,5 +163,17 @@
     ],
     "sha": "5182234846d90fb711da03c3f2d55d5e7be22396",
     "recorded_at_commit": "5182234846d90fb711da03c3f2d55d5e7be22396"
+  },
+  "E-B4": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_setup_hooks.py::test_commit_touching_backlog_with_no_status_change_is_accepted_with_bare_message",
+      "tests/test_bootstrap.py::test_generated_gitignore_includes_hook_bypass_log",
+      "tests/test_smoke_end_to_end.py::test_first_commit_of_a_fresh_install_succeeds_without_skip_token"
+    ],
+    "sha": "b283014c274b7bc6c3e9aefbdff2837bc902c524",
+    "recorded_at_commit": "b283014c274b7bc6c3e9aefbdff2837bc902c524"
   }
 }

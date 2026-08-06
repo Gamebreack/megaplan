@@ -809,3 +809,13 @@ def test_lay_out_stamps_agents_md_newer_than_methodology(tmp_path):
     errors = verify_workflow.check_agents_freshness(str(tmp_path))
     assert errors == [], errors
 
+
+def test_generated_gitignore_includes_hook_bypass_log(tmp_path):
+    """E-B4: Generated .gitignore includes docs/megaplan/.hook-bypass.log matching framework repo."""
+    (tmp_path / ".git").mkdir()
+    bootstrap.lay_out_framework(str(REPO_ROOT), str(tmp_path), force=False)
+    gitignore = tmp_path / ".gitignore"
+    assert gitignore.exists()
+    lines = [line.strip() for line in gitignore.read_text().splitlines()]
+    assert "docs/megaplan/.hook-bypass.log" in lines
+

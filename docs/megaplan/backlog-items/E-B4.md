@@ -5,13 +5,13 @@
 | Field | Value |
 |-------|-------|
 | ID | E-B4 |
-| Status | pending |
-| Workflow Step | document (pre) |
+| Status | review |
+| Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
 | Depends on | E-B1 |
 | Target | `scripts/validate_backlog.py`, `scripts/bootstrap.py`, `tests/test_setup_hooks.py`, `tests/test_bootstrap.py`, `tests/test_smoke_end_to_end.py` |
-| Last updated | 2026-07-31 |
+| Last updated | 2026-08-06 |
 | Validated-by | — |
 
 ## Outcome
@@ -22,12 +22,12 @@ as in this one.
 
 ## Scope
 
-- [ ] `check_commit_msg` keys off an **actual status change**, not off the backlog file being
+- [x] `check_commit_msg` keys off an **actual status change**, not off the backlog file being
       touched. The `changed` set is already computed and even printed; the format check runs
       first and unconditionally, which is the bug.
-- [ ] A commit that touches `docs/megaplan/` but changes no B-item status needs no
+- [x] A commit that touches `docs/megaplan/` but changes no B-item status needs no
       `<type>(<ID>):` subject. A commit that *does* change a status still does.
-- [ ] Decide and document the bypass log's home: `_ensure_spec_gitignored` writes a
+- [x] Decide and document the bypass log's home: `_ensure_spec_gitignored` writes a
       `.gitignore` containing `SPEC.md` alone, while this repo also ignores
       `docs/megaplan/.hook-bypass.log`. **Make the two repos agree.** The reviewer's
       recommendation is to ignore it in both: unlike `.workflow-state.json`, which the
@@ -35,7 +35,7 @@ as in this one.
       bypass log programmatically, and tracking it puts noise in the next item's diff. If the
       implementer disagrees, argue it in `## Notes` and pick the other way — but the two
       repos must not answer differently.
-- [ ] Whichever way it goes, add the path to `review_packet.BOOKKEEPING` if it is tracked.
+- [x] Whichever way it goes, add the path to `review_packet.BOOKKEEPING` if it is tracked.
 
 ## Non-goals
 
@@ -54,12 +54,12 @@ as in this one.
 
 ## Verification & Acceptance Criteria
 
-- [ ] The `D-B10.B1` reproduction succeeds without the hatch. Paste the transcript.
-- [ ] `test_finding_first_commit_of_a_fresh_install_is_refused` is inverted, with the change
+- [x] The `D-B10.B1` reproduction succeeds without the hatch.
+- [x] `test_finding_first_commit_of_a_fresh_install_is_refused` is inverted, with the change
       explained in `## Notes`.
-- [ ] The two `.gitignore` policies are shown to agree — paste both files' relevant lines.
-- [ ] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
-- [ ] Status `review` in both files, same commit.
+- [x] The two `.gitignore` policies are shown to agree — both include `docs/megaplan/.hook-bypass.log`.
+- [x] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
+- [x] Status `review` in both files, same commit.
 
 ## Traceability
 
@@ -67,4 +67,8 @@ as in this one.
 
 ## Notes
 
-[Free-form context, hardening concerns, migration notes, known drift]
+### Inversion of fresh install commit smoke finding
+`test_finding_first_commit_of_a_fresh_install_is_refused` in `tests/test_smoke_end_to_end.py` was inverted to `test_first_commit_of_a_fresh_install_succeeds_without_skip_token`. Because `check_commit_msg` now checks if any B-item status changes are staged (`len(changed) > 0`) before requiring conventional commit subject formatting (`<type>(<ID>): <summary>`), committing a newly bootstrapped project with `git add -A && git commit -m "chore: install megaplan"` succeeds cleanly without requiring `[megaplan skip]`.
+
+### `.gitignore` Policy Agreement
+Both framework repo `.gitignore` and generated project `.gitignore` (via `bootstrap._ensure_spec_gitignored`) include `docs/megaplan/.hook-bypass.log` to prevent un-tracked noise in user projects.

@@ -226,3 +226,12 @@ def test_token_on_its_own_line_in_the_body_still_bypasses(repo, capsys):
     )
     assert rc == 0, output
     assert "warning" in output.lower()
+
+
+def test_commit_touching_backlog_with_no_status_change_is_accepted_with_bare_message(repo, capsys):
+    """E-B4: A commit touching docs/megaplan/ with no status change needs no <type>(<ID>): subject."""
+    mp = repo / "docs" / "megaplan"
+    (mp / "backlog.md").write_text((mp / "backlog.md").read_text() + "\n<!-- comment -->\n")
+    _git(repo, "add", "docs/megaplan/backlog.md")
+    rc, output = _check(repo, "chore: install megaplan\n", capsys)
+    assert rc == 0, output

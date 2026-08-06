@@ -401,15 +401,17 @@ def check_commit_msg(msg_path, repo_root="."):
         return 0
 
     changed = staged_status_changes(repo_root)
+    if not changed:
+        return 0  # no status change staged — bare commit message accepted
+
     match = COMMIT_MSG_RE.match(title)
     if not match:
         print(COMMIT_MSG_FORMAT_HINT, file=sys.stderr)
         print(f"  got: {title!r}", file=sys.stderr)
-        if changed:
-            print(
-                f"  status changes staged for: {', '.join(sorted(changed))}",
-                file=sys.stderr,
-            )
+        print(
+            f"  status changes staged for: {', '.join(sorted(changed))}",
+            file=sys.stderr,
+        )
         print(f"  bypass with '{SKIP_TOKEN}' in the message.", file=sys.stderr)
         return 1
     named = match.group(1) or match.group(2)

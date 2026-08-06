@@ -725,17 +725,12 @@ def test_review_packet_reports_no_gaps_on_the_finished_item(smoke):
 # --------------------------------------------------------------------------- #
 
 
-def test_finding_first_commit_of_a_fresh_install_is_refused(smoke):
-    """D-B10.B1: the install's own first commit cannot satisfy the hook.
-
-    `docs/megaplan/backlog.md` is staged, so the commit-msg gate demands
-    `<type>(<ID>): <summary>` — naming a B-item that does not exist yet.
+def test_first_commit_of_a_fresh_install_succeeds_without_skip_token(smoke):
+    """E-B4, fixing D-B10.B1: committing a fresh install (which changes no B-item status)
+    succeeds with a bare commit message like `chore: install megaplan` without needing [megaplan skip].
     """
     out = smoke.out("commit-install-bare")
-    assert smoke.rc("commit-install-bare") != 0, out
-    assert "must be titled" in out, out
-    assert smoke.rc("commit-install-skip") == 0, smoke.out("commit-install-skip")
-    assert "megaplan skip" in smoke.out("commit-install-skip")
+    assert smoke.rc("commit-install-bare") == 0, out
 
 
 def test_finding_an_empty_suite_satisfies_the_red_gate(smoke):

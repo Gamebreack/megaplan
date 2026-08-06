@@ -287,22 +287,24 @@ def lay_out_framework(src, project_dir, *, force=False, framework_root=None):
 
 
 def _ensure_spec_gitignored(project_dir):
-    """Add a `SPEC.md` line to `.gitignore`, matching whole lines only.
+    """Add `SPEC.md` and `docs/megaplan/.hook-bypass.log` to `.gitignore`.
 
     Whole-line matching is deliberate: `# comment SPEC.md` and `!SPEC.md` must
     not be mistaken for an existing ignore rule.
     """
     gitignore_path = os.path.join(project_dir, ".gitignore")
+    entries = ["SPEC.md", "docs/megaplan/.hook-bypass.log"]
     if not os.path.exists(gitignore_path):
         with open(gitignore_path, "w", encoding="utf-8") as f:
-            f.write("SPEC.md\n")
-        print("Notice: Created .gitignore with SPEC.md")
+            f.write("\n".join(entries) + "\n")
+        print("Notice: Created .gitignore with SPEC.md and docs/megaplan/.hook-bypass.log")
         return
     with open(gitignore_path, "r", encoding="utf-8") as f:
         lines = [line.strip() for line in f.read().splitlines()]
-    if "SPEC.md" not in lines:
+    missing = [e for e in entries if e not in lines]
+    if missing:
         with open(gitignore_path, "a", encoding="utf-8") as f:
-            f.write("\nSPEC.md\n")
+            f.write("\n" + "\n".join(missing) + "\n")
         print("Notice: Added SPEC.md to .gitignore")
 
 
