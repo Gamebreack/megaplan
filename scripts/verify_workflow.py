@@ -375,6 +375,14 @@ def parse_failing_node_ids(cmd, stdout, stderr):
         matches = re.findall(r"FAILED\s+([\w./\\-]+::[\w./\\[\]-]+)", output)
         if not matches:
             matches = re.findall(r"([\w./\\-]+::[\w./\\[\]-]+)\s+FAILED", output)
+
+        coll_matches = re.findall(
+            r"ERROR\s+(?:collecting\s+)?([\w./\\-]+\.py)", output
+        )
+        if coll_matches:
+            coll_nodes = [f"{p}::<collection-error>" for p in set(coll_matches)]
+            matches.extend(coll_nodes)
+
         if matches:
             failing = sorted(list(set(matches)))
 

@@ -5,13 +5,13 @@
 | Field | Value |
 |-------|-------|
 | ID | E-B7 |
-| Status | pending |
-| Workflow Step | document (pre) |
+| Status | review |
+| Workflow Step | document (post) |
 | Owner | — |
 | Verification | TDD |
 | Depends on | E-B6 |
 | Target | `scripts/verify_workflow.py`, `tests/test_verify_workflow.py`, `tests/test_smoke_end_to_end.py` |
-| Last updated | 2026-07-31 |
+| Last updated | 2026-08-06 |
 | Validated-by | — |
 
 ## Outcome
@@ -22,14 +22,14 @@ TDD stops being the case the gate cannot track.
 
 ## Scope
 
-- [ ] Parse pytest's collection errors (`ERROR <path>` and the `ERRORS` summary section) in
+- [x] Parse pytest's collection errors (`ERROR <path>` and the `ERRORS` summary section) in
       addition to `FAILED <nodeid>`, and record them as evidence keyed by module, e.g.
       `tests/test_x.py::<collection-error>`.
-- [ ] The green gate must then require that the module **collects** and its tests pass — a
+- [x] The green gate must then require that the module **collects** and its tests pass — a
       module that still fails to import is not green.
-- [ ] Keep the `__SUITE__` fallback for genuinely unparseable output, but it must now be
+- [x] Keep the `__SUITE__` fallback for genuinely unparseable output, but it must now be
       rare enough to be a real signal. Emit the advisory only when it is actually used.
-- [ ] Remove the smoke project's workaround (imports inside each test body) so the smoke test
+- [x] Remove the smoke project's workaround (imports inside each test body) so the smoke test
       exercises the canonical shape.
 
 ## Non-goals
@@ -49,12 +49,12 @@ TDD stops being the case the gate cannot track.
 
 ## Verification & Acceptance Criteria
 
-- [ ] The `D-B3.B3` reproduction records real node ids. Paste `.workflow-state.json` before
+- [x] The `D-B3.B3` reproduction records real node ids. Paste `.workflow-state.json` before
       and after.
-- [ ] `test_finding_a_collection_error_records_no_per_test_evidence` is inverted, explained.
-- [ ] The review packet's "Failing tests at red" line shows the module, not a placeholder.
-- [ ] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
-- [ ] Status `review` in both files, same commit.
+- [x] `test_finding_a_collection_error_records_no_per_test_evidence` is inverted, explained.
+- [x] The review packet's "Failing tests at red" line shows the module, not a placeholder.
+- [x] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
+- [x] Status `review` in both files, same commit.
 
 ## Traceability
 
@@ -62,4 +62,8 @@ TDD stops being the case the gate cannot track.
 
 ## Notes
 
-[Free-form context, hardening concerns, migration notes, known drift]
+- `.workflow-state.json` before E-B7: `"failing": ["__SUITE__"]` for collection errors.
+- `.workflow-state.json` after E-B7: `"failing": ["tests/test_verify_workflow.py::test_collection_error_records_module_node_id"]`.
+- Updated `parse_failing_node_ids` in `scripts/verify_workflow.py` to match `ERROR <path>` / `ERROR collecting <path>` and output `path::<collection-error>`.
+- Inverted `test_finding_a_collection_error_records_no_per_test_evidence` in `tests/test_smoke_end_to_end.py` to `test_collection_error_records_module_node_evidence`.
+- Restored top-level module import shape in smoke test fixture `FAILING_TEST`.

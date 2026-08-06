@@ -58,13 +58,9 @@ def test_freezing():
     assert celsius_to_fahrenheit(0) == 32.0
 '''
 
-FAILING_TEST = '''"""0-B1: Celsius to Fahrenheit.
-
-The import sits inside each test on purpose: a module-level import of code that
-does not exist yet is a *collection* error, and pytest prints no FAILED node id
-for it (see D-B3.B3 in D-B12's Notes).
-"""
+FAILING_TEST = '''"""0-B1: Celsius to Fahrenheit."""
 import pytest
+from src.temperature import celsius_to_fahrenheit
 
 
 @pytest.mark.parametrize(
@@ -72,8 +68,6 @@ import pytest
     [(0, 32.0), (100, 212.0), (37, 98.6), (-40, -40.0)],
 )
 def test_converts(celsius, expected):
-    from src.temperature import celsius_to_fahrenheit
-
     assert celsius_to_fahrenheit(celsius) == expected
 
 
@@ -741,17 +735,12 @@ def test_empty_suite_fails_red_gate(smoke):
     assert "the suite ran no tests at all" in smoke.out(label), smoke.out(label)
 
 
-def test_finding_a_collection_error_records_no_per_test_evidence(smoke):
-    """D-B3.B3: the canonical red names no FAILED node, so evidence is `__SUITE__`.
-
-    A test that imports the module it is about to create is the textbook red.
-    pytest reports that as a collection ERROR, `parse_failing_node_ids` finds no
-    `FAILED` line, and the evidence file falls back to suite-level red.
-    """
+def test_collection_error_records_module_node_evidence(smoke):
+    """E-B7, fixing D-B3.B3: Pytest collection errors record module-keyed node ID instead of falling back to __SUITE__."""
     label = "red-gate-on-collection-error"
     out = smoke.out(label)
     assert smoke.rc(label) == 0, out
-    assert "per-test tracking unavailable" in out, out
+    assert "per-test tracking unavailable" not in out, out
 
 
 def test_review_packet_runs_through_the_installed_cli_and_succeeds(smoke):

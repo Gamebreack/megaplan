@@ -527,9 +527,34 @@ def test_unrecognized_runner_empty_suite_fallback(tmp_path):
 
     output = "Executed custom_test_runner\nResult: 0 tests executed"
     with patch("verify_workflow.get_test_command", return_value="custom_test_runner"), \
-         patch("verify_workflow.run_command_full", return_value=(False, output, "", 1)):
+          patch("verify_workflow.run_command_full", return_value=(False, output, "", 1)):
         errors = verify_workflow.check_step_gate("document-pre", str(item), str(tmp_path))
         assert errors == ["red requires a failing test; the suite ran no tests at all"]
+
+
+def test_collection_error_records_module_node_id():
+    """E-B7: Pytest collection errors record module-keyed node ID, not __SUITE__."""
+    output = (
+        "=========================== ERRORS ===========================\n"
+        "________________ ERROR collecting tests/test_foo.py ________________\n"
+        "tests/test_foo.py:2: in <module>\n"
+        "    from src.foo import bar\n"
+        "E   ModuleNotFoundError: No module named 'src.foo'\n"
+        "=========================== short test summary info ===========================\n"
+        "ERROR tests/test_foo.py - ModuleNotFoundError: No module named 'src.foo'\n"
+    )
+    import io
+    import sys
+    buf = io.StringIO()
+    old_stderr = sys.stderr
+    try:
+        sys.stderr = buf
+        failing = verify_workflow.parse_failing_node_ids("pytest", output, "")
+    finally:
+        sys.stderr = old_stderr
+
+    assert failing == ["tests/test_foo.py::<collection-error>"]
+    assert "advisory:" not in buf.getvalue()
 
 
 def test_green_gate_blocks_without_red_record(tmp_path):
