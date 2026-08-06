@@ -6,7 +6,12 @@ import subprocess
 import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-from _mdparse import parse_detail_metadata, parse_markdown_section
+from _mdparse import (
+    parse_backlog_index_text,
+    parse_detail_metadata,
+    parse_detail_metadata_text,
+    parse_markdown_section,
+)
 
 try:
     import verify_workflow
@@ -296,13 +301,15 @@ def staged_status_changes(repo_root):
     """Return the set of B-item IDs whose status changes in the staged diff."""
     changed = set()
 
-    index_diff = _git_out(
-        repo_root, "diff", "--cached", "-U0", "--", "*docs/megaplan/backlog.md"
-    )
-    before, after = _row_statuses(index_diff, "-"), _row_statuses(index_diff, "+")
-    for item_id, status in after.items():
-        if item_id in before:
-            if before[item_id] != status:
+    index_path = os.path.join("docs", "megaplan", "backlog.md")
+    staged_index = _git_out(repo_root, "show", f":0:{index_path}")
+    head_index = _git_out(repo_root, "show", f"HEAD:{index_path}")
+    staged_rows = parse_backlog_index_text(staged_index) if staged_index else {}
+    head_rows = parse_backlog_index_text(head_index) if head_index else {}
+
+    for item_id, status in staged_rows.items():
+        if item_id in head_rows:
+            if head_rows[item_id] != status:
                 changed.add(item_id)
         elif status not in _INITIAL_STATUSES:
             changed.add(item_id)
@@ -313,20 +320,13 @@ def staged_status_changes(repo_root):
         item_id = os.path.splitext(os.path.basename(path))[0]
         if not re.fullmatch(ITEM_ID, item_id):
             continue
-        diff = _git_out(repo_root, "diff", "--cached", "-U0", "--", path)
-        old = new = None
-        for line in diff.splitlines():
-            if line.startswith(("+++", "---")) or "| status |" not in line.lower():
-                continue
-            cells = [c.strip() for c in line[1:].split("|")]
-            if len(cells) < 3:
-                continue
-            value = re.sub(r"[*_`]", "", cells[2]).strip().lower()
-            if line.startswith("-"):
-                old = value
-            elif line.startswith("+"):
-                new = value
-        if new is not None and (old != new) and (old is not None or new not in _INITIAL_STATUSES):
+        staged_content = _git_out(repo_root, "show", f":0:{path}")
+        head_content = _git_out(repo_root, "show", f"HEAD:{path}")
+        staged_meta = parse_detail_metadata_text(staged_content) if staged_content else {}
+        head_meta = parse_detail_metadata_text(head_content) if head_content else {}
+        new_status = staged_meta.get("status")
+        old_status = head_meta.get("status")
+        if new_status is not None and (old_status != new_status) and (old_status is not None or new_status not in _INITIAL_STATUSES):
             changed.add(item_id)
 
     return changed

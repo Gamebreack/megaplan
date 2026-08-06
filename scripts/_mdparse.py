@@ -146,20 +146,8 @@ def parse_metadata_table_stripped(content):
     return parse_metadata_table(content, strip_emphasis=True)
 
 
-def parse_detail_metadata(detail_path):
-    """Parse a detail file's Metadata table, lowercasing values.
-
-    Distinct from `parse_metadata_table`: this reads from a path, extracts the
-    Metadata section first, and lowercases values (validate_backlog.py relies on
-    the lowercasing for status/workflow-step comparisons). It also strips markdown
-    emphasis, so — like `parse_metadata_table_stripped` — it must never be used to
-    read a path, command, ID or filename.
-    """
-    if not os.path.exists(detail_path):
-        return {}
-    with open(detail_path, "r", encoding="utf-8") as f:
-        content = f.read()
-
+def parse_detail_metadata_text(content):
+    """Parse a detail file's Metadata section from text content, lowercasing values."""
     metadata_table = parse_markdown_section(content, "Metadata")
     if not metadata_table:
         return {}
@@ -176,6 +164,46 @@ def parse_detail_metadata(detail_path):
                     continue
                 result[field] = value.lower()
     return result
+
+
+def parse_detail_metadata(detail_path):
+    """Parse a detail file's Metadata table, lowercasing values.
+
+    Distinct from `parse_metadata_table`: this reads from a path, extracts the
+    Metadata section first, and lowercases values (validate_backlog.py relies on
+    the lowercasing for status/workflow-step comparisons). It also strips markdown
+    emphasis, so — like `parse_metadata_table_stripped` — it must never be used to
+    read a path, command, ID or filename.
+    """
+    if not os.path.exists(detail_path):
+        return {}
+    with open(detail_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    return parse_detail_metadata_text(content)
+
+
+def parse_backlog_index_text(content):
+    """Parse the `## Index` section of backlog.md into {item_id: status} dict."""
+    index_table = parse_markdown_section(content, "Index")
+    if not index_table:
+        return {}
+    out = {}
+    for line in index_table.split("\n"):
+        line_str = line.strip()
+        if not line_str.startswith("|"):
+            continue
+        cells = [c.strip() for c in line_str.split("|")[1:-1]]
+        if len(cells) < 4:
+            continue
+        item_id = re.sub(r"[*_`]", "", cells[0]).strip()
+        link = re.match(r"^\[([^\]]+)\]\(", item_id)
+        if link:
+            item_id = link.group(1).strip()
+        status = re.sub(r"[*_`]", "", cells[2]).strip().lower()
+        if item_id.lower() == "id" or re.match(r"^:-*-*|-*-*:-*|-*-*$", item_id):
+            continue
+        out[item_id] = status
+    return out
 
 
 def extract_id(content, filepath):

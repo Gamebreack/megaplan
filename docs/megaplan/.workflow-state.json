@@ -175,5 +175,16 @@
     ],
     "sha": "b283014c274b7bc6c3e9aefbdff2837bc902c524",
     "recorded_at_commit": "b283014c274b7bc6c3e9aefbdff2837bc902c524"
+  },
+  "E-B5": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_setup_hooks.py::test_inline_bug_table_in_notes_does_not_count_as_status_change",
+      "tests/test_setup_hooks.py::test_fenced_code_block_quoting_status_does_not_count_as_status_change"
+    ],
+    "sha": "e7e532050f242d5444a76986bbac9aa91f0eb1c8",
+    "recorded_at_commit": "e7e532050f242d5444a76986bbac9aa91f0eb1c8"
   }
 }

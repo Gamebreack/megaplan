@@ -235,3 +235,27 @@ def test_commit_touching_backlog_with_no_status_change_is_accepted_with_bare_mes
     _git(repo, "add", "docs/megaplan/backlog.md")
     rc, output = _check(repo, "chore: install megaplan\n", capsys)
     assert rc == 0, output
+
+
+def test_inline_bug_table_in_notes_does_not_count_as_status_change(repo, capsys):
+    """E-B5: An inline bug table under ## Notes is not read as a status change."""
+    detail = repo / "docs" / "megaplan" / "backlog-items" / "D-B1.md"
+    content = detail.read_text() + "\n\n## Notes\n\n| ID | Symptom | Status |\n|---|---|---|\n| D-B1.B1 | Bug | review |\n"
+    detail.write_text(content)
+    _git(repo, "add", "docs/megaplan/backlog-items/D-B1.md")
+    changed = validate_backlog.staged_status_changes(str(repo))
+    assert changed == set(), f"expected no status changes, got {changed}"
+    rc, output = _check(repo, "docs: add inline bug table\n", capsys)
+    assert rc == 0, output
+
+
+def test_fenced_code_block_quoting_status_does_not_count_as_status_change(repo, capsys):
+    """E-B5: Quoting status inside a fenced code block is not read as a status change."""
+    detail = repo / "docs" / "megaplan" / "backlog-items" / "D-B1.md"
+    content = detail.read_text() + "\n\n## Notes\n\n```\n| Status | review |\n```\n"
+    detail.write_text(content)
+    _git(repo, "add", "docs/megaplan/backlog-items/D-B1.md")
+    changed = validate_backlog.staged_status_changes(str(repo))
+    assert changed == set(), f"expected no status changes, got {changed}"
+    rc, output = _check(repo, "docs: add code block\n", capsys)
+    assert rc == 0, output

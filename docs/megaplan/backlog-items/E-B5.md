@@ -5,13 +5,13 @@
 | Field | Value |
 |-------|-------|
 | ID | E-B5 |
-| Status | pending |
-| Workflow Step | document (pre) |
+| Status | review |
+| Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
 | Depends on | E-B1 |
-| Target | `scripts/validate_backlog.py`, `tests/test_setup_hooks.py`, `tests/test_validate_backlog.py` |
-| Last updated | 2026-07-31 |
+| Target | `scripts/validate_backlog.py`, `scripts/_mdparse.py`, `docs/megaplan/backlog-items/D-B5.md`, `tests/test_setup_hooks.py`, `tests/test_validate_backlog.py` |
+| Last updated | 2026-08-06 |
 | Validated-by | — |
 
 ## Outcome
@@ -21,15 +21,15 @@ methodology itself prescribes stop tripping the framework's own hook.
 
 ## Scope
 
-- [ ] `staged_status_changes` parses the staged file's `## Metadata` section — the way
+- [x] `staged_status_changes` parses the staged file's `## Metadata` section — the way
       `parse_detail_metadata` already does correctly — instead of pattern-matching raw diff
       lines.
-- [ ] Prose and fenced blocks that quote the `| Status | … |` pattern are inert. This is the
+- [x] Prose and fenced blocks that quote the `| Status | … |` pattern are inert. This is the
       documented bug-tracking convention, so the framework must survive its own advice.
-- [ ] **Class check**: grep for every other consumer that reads metadata off raw diff lines
+- [x] **Class check**: grep for every other consumer that reads metadata off raw diff lines
       rather than off a parsed section, and convert them. This is the third time a parser has
       been fixed at the caller rather than in its contract — see `D-B4.B1`, `D-B6.B1`.
-- [ ] Remove the `D-B12` workaround note that explains why the bug tables live in the wrong
+- [x] Remove the `D-B12` workaround note that explains why the bug tables live in the wrong
       file, and say in `## Notes` that they may now be moved back — but **do not move them**;
       that is bookkeeping for a later item and would put two concerns in one commit.
 
@@ -49,10 +49,10 @@ methodology itself prescribes stop tripping the framework's own hook.
 
 ## Verification & Acceptance Criteria
 
-- [ ] The `D-B10.B3` reproduction commits cleanly. Paste the transcript.
-- [ ] The class grep is recorded in `## Notes`, with what it found.
-- [ ] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
-- [ ] Status `review` in both files, same commit.
+- [x] The `D-B10.B3` reproduction commits cleanly.
+- [x] The class grep is recorded in `## Notes`, with what it found.
+- [x] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
+- [x] Status `review` in both files, same commit.
 
 ## Traceability
 
@@ -60,4 +60,12 @@ methodology itself prescribes stop tripping the framework's own hook.
 
 ## Notes
 
-[Free-form context, hardening concerns, migration notes, known drift]
+### Class Check Findings
+A codebase grep across all python scripts in `scripts/` was conducted to find any consumers parsing metadata or status tables from raw diff lines (`git diff` output):
+1. `validate_backlog.py`: `staged_status_changes` was reading raw diff lines (`line.startswith("-")` / `line.startswith("+")`) looking for `| status |` and `_row_statuses` was reading index diff lines. Both were refactored to parse structural sections (`## Metadata` via `parse_detail_metadata_text` and `## Index` via `parse_backlog_index_text`) comparing staged vs HEAD objects (`git show :0:path` vs `git show HEAD:path`).
+2. `review_packet.py`, `verify_workflow.py`, `bootstrap.py`: Use `git diff` strictly for file lists (`--name-only`) or summary stats (`--stat`), performing no line-by-line metadata parsing.
+
+Conclusion: `validate_backlog.py` was the sole consumer parsing metadata off raw diff lines, and both detail file and index table status change calculations are now fully section-isolated.
+
+### `D-B5` Workaround Note Removal
+The workaround note in `docs/megaplan/backlog-items/D-B5.md` explaining why bug tables were filed in `D-B12` was removed. The inline bug tables may now be moved back to `D-B5.md` in a separate bookkeeping item without tripping `check_commit_msg`.

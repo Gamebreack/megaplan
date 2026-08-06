@@ -124,11 +124,7 @@ Both are defects in what this item landed, so they carry this item's ID:
   and still says "mark it `done`".
 
 Severity, cause, reproduction and disposition for both are tabulated in **`D-B12`'s Notes**,
-under "Bug items filed by this item". They are recorded there rather than here because
-D-B10's `commit-msg` hook treats *any* pipe-table row whose first cell is `Status` as that
-item's own status change — including the inline bug tables the methodology prescribes for
-bug tracking — so a bug table in this file makes every commit that touches it look like a
-D-B5 status change. That false positive is itself filed, as `D-B10.B3`.
+under "Bug items filed by this item". With `E-B5` fixed, these bug tables may now be moved back to this file when appropriate.
 
 ## Traceability
 
