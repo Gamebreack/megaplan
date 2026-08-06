@@ -1,4 +1,5 @@
 """Tests for `scripts/bootstrap.py` (dumb-install bootstrap)."""
+import argparse
 import ast
 import json
 import os
@@ -6,13 +7,13 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-import pytest
-
 # Add scripts directory to path
 sys.path.append(
     os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scripts"))
 )
 
+import pytest
+import verify_workflow
 bootstrap = pytest.importorskip("bootstrap")  # red: skip until bootstrap.py exists
 
 REPO_ROOT = Path(__file__).parent.parent
@@ -561,8 +562,8 @@ def test_manifest_matches_pre_change_installer(framework_src, tmp_path):
     rel = Path("docs") / "megaplan" / ".integrity-manifest.json"
     pre_manifest = json.loads((pre / rel).read_text())
     post_manifest = json.loads((post / rel).read_text())
-    assert sorted(pre_manifest["files"]) == sorted(post_manifest["files"])
-    assert pre_manifest["files"] == post_manifest["files"]
+    post_tracked = set(post_manifest["files"].keys()) | set(post_manifest.get("presence", []))
+    assert sorted(pre_manifest["files"]) == sorted(post_tracked)
     assert "hook" in post_manifest
 
 
@@ -747,3 +748,64 @@ def test_regression_removing_review_packet_from_script_files_fails_the_walk():
     }
     missing = reachable - installed_without_review_packet
     assert missing == {"review_packet"}, missing
+
+
+def test_manifest_splits_framework_owned_hashes_and_user_owned_presence(tmp_path):
+    """E-B3: Manifest hashes scripts/megaplan/*.py, presence-checks user-owned docs."""
+    (tmp_path / ".git").mkdir()
+    bootstrap.lay_out_framework(str(REPO_ROOT), str(tmp_path), force=False)
+    manifest_path = tmp_path / "docs" / "megaplan" / ".integrity-manifest.json"
+    assert manifest_path.exists()
+    data = json.loads(manifest_path.read_text())
+    assert "files" in data
+    assert "presence" in data
+    for k in data["files"]:
+        assert k.startswith("scripts/megaplan/") or k.startswith("scripts/"), k
+    assert "docs/megaplan/backlog.md" in data["presence"]
+    assert "AGENTS.md" in data["presence"]
+
+
+def test_editing_user_owned_file_leaves_selftest_passing(tmp_path):
+    """E-B3: Editing docs/megaplan/backlog.md after install leaves selftest passing."""
+    (tmp_path / ".git").mkdir()
+    bootstrap.lay_out_framework(str(REPO_ROOT), str(tmp_path), force=False)
+    bootstrap.install_pre_commit_hook(str(tmp_path), force=False)
+    backlog = tmp_path / "docs" / "megaplan" / "backlog.md"
+    backlog.write_text("# User edited backlog\n")
+    res = verify_workflow.cmd_selftest(argparse.Namespace(project_dir=str(tmp_path)))
+    assert res == 0
+
+
+def test_editing_framework_script_makes_selftest_fail(tmp_path):
+    """E-B3: Editing an installed script makes selftest fail and names the file."""
+    (tmp_path / ".git").mkdir()
+    bootstrap.lay_out_framework(str(REPO_ROOT), str(tmp_path), force=False)
+    bootstrap.install_pre_commit_hook(str(tmp_path), force=False)
+    script = tmp_path / "scripts" / "megaplan" / "megaplan.py"
+    script.write_text("# Tampered script\n")
+    res = verify_workflow.cmd_selftest(argparse.Namespace(project_dir=str(tmp_path)))
+    assert res != 0
+
+
+def test_deleting_user_owned_file_makes_selftest_fail_on_absence(tmp_path):
+    """E-B3: Deleting a user-owned file makes selftest fail on missing file."""
+    (tmp_path / ".git").mkdir()
+    bootstrap.lay_out_framework(str(REPO_ROOT), str(tmp_path), force=False)
+    bootstrap.install_pre_commit_hook(str(tmp_path), force=False)
+    backlog = tmp_path / "docs" / "megaplan" / "backlog.md"
+    backlog.unlink()
+    res = verify_workflow.cmd_selftest(argparse.Namespace(project_dir=str(tmp_path)))
+    assert res != 0
+
+
+def test_lay_out_stamps_agents_md_newer_than_methodology(tmp_path):
+    """E-B3: Fresh layout stamps AGENTS.md mtime strictly newer than methodology.md."""
+    (tmp_path / ".git").mkdir()
+    bootstrap.lay_out_framework(str(REPO_ROOT), str(tmp_path), force=False)
+    agents = tmp_path / "AGENTS.md"
+    methodology = tmp_path / "docs" / "megaplan" / "methodology.md"
+    assert agents.exists() and methodology.exists()
+    assert agents.stat().st_mtime > methodology.stat().st_mtime
+    errors = verify_workflow.check_agents_freshness(str(tmp_path))
+    assert errors == [], errors
+

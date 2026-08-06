@@ -863,6 +863,12 @@ def cmd_selftest(args):
                     f"(expected {expected_hash}, got {actual_hash})"
                 )
 
+        # --- File presence verification (user-owned docs and templates) ---
+        for relpath in manifest.get("presence", []):
+            filepath = os.path.join(project_dir, relpath)
+            if not os.path.exists(filepath):
+                errors.append(f"File missing: {relpath}")
+
         # --- Hook hash verification ---
         for hook_name, expected_hash in manifest.get("hook", {}).items():
             hook_path = os.path.join(

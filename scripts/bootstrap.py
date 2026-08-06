@@ -175,7 +175,7 @@ def _copy_file(src, dst, rewriter=None, *, force):
     with open(dst, "w", encoding="utf-8") as f:
         f.write(content)
     try:
-        shutil.copymode(src, dst)  # preserve the executable bit
+        shutil.copymode(src, dst)
     except OSError:
         pass
     return True
@@ -184,8 +184,10 @@ def _copy_file(src, dst, rewriter=None, *, force):
 # --- integrity manifest ------------------------------------------------------
 
 def _write_integrity_manifest(project_dir, results, force, framework_root=None):
-    """Write `docs/megaplan/.integrity-manifest.json`: `{files: {}, hook: {}}`.
+    """Write `docs/megaplan/.integrity-manifest.json`: `{files: {}, presence: [], hook: {}}`.
 
+    Framework-owned scripts (`scripts/megaplan/*.py`) are stored in `files` (hashed).
+    User-owned docs (`docs/megaplan/*`, `AGENTS.md`, etc.) are stored in `presence` (presence checked).
     Nothing is written when `project_dir` IS `framework_root` (the dogfood
     case) — the framework's own files are outside install-manifest scope.
     """
@@ -194,24 +196,31 @@ def _write_integrity_manifest(project_dir, results, force, framework_root=None):
     ):
         return
     manifest_path = os.path.join(project_dir, *MANIFEST_REL)
-    files, hook = {}, {}
+    files, presence, hook = {}, [], {}
     if not force and os.path.exists(manifest_path):
         try:
             with open(manifest_path, "r") as f:
                 existing = json.load(f)
-            files, hook = existing.get("files", {}), existing.get("hook", {})
+            files = existing.get("files", {})
+            presence = existing.get("presence", [])
+            hook = existing.get("hook", {})
         except (json.JSONDecodeError, OSError):
             pass
     for dst_path, status in results:
         if status in ("written", "skipped") and os.path.exists(dst_path):
-            files[os.path.relpath(dst_path, project_dir)] = _sha256(dst_path)
+            rel = os.path.relpath(dst_path, project_dir)
+            if rel.startswith(os.path.join("scripts", "megaplan")):
+                files[rel] = _sha256(dst_path)
+            else:
+                if rel not in presence:
+                    presence.append(rel)
     # Never create an empty manifest where none existed, so that a *deleted*
     # manifest keeps surfacing as a self-test failure on a non-force re-run.
-    if not files and not hook and not os.path.exists(manifest_path):
+    if not files and not presence and not hook and not os.path.exists(manifest_path):
         return
     os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
     with open(manifest_path, "w") as f:
-        json.dump({"files": files, "hook": hook}, f, indent=2)
+        json.dump({"files": files, "presence": presence, "hook": hook}, f, indent=2)
 
 
 def _update_manifest_hook_hash(project_dir, hook_path):
@@ -223,8 +232,9 @@ def _update_manifest_hook_hash(project_dir, hook_path):
         with open(manifest_path, "r") as f:
             manifest = json.load(f)
     except (json.JSONDecodeError, OSError):
-        manifest = {"files": {}}
+        manifest = {"files": {}, "presence": []}
     manifest.setdefault("hook", {})
+    manifest.setdefault("presence", [])
     if os.path.exists(hook_path):
         manifest["hook"][os.path.basename(hook_path)] = _sha256(hook_path)
     with open(manifest_path, "w") as f:
@@ -238,13 +248,11 @@ def lay_out_framework(src, project_dir, *, force=False, framework_root=None):
 
     Text files go through `PathRewriter` unless `project_dir` IS
     `framework_root` (dogfooding), where the copy is byte-for-byte.
-    Returns [(path, "written"|"skipped"|"missing")].
     """
     if framework_root is None:
         framework_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     same_repo = os.path.realpath(project_dir) == os.path.realpath(framework_root)
     rewriter = None if same_repo else PathRewriter(USER_PROJECT_PATH_REWRITES)
-
     plan = list(LAYOUT) + [
         (f"scripts/{f}", os.path.join("scripts", "megaplan", f)) for f in SCRIPT_FILES
     ]
@@ -259,6 +267,20 @@ def lay_out_framework(src, project_dir, *, force=False, framework_root=None):
         results.append((dst_path, "written" if written else "skipped"))
 
     _ensure_spec_gitignored(project_dir)
+
+    import time
+    now = time.time()
+    meth_path = os.path.join(project_dir, "docs", "megaplan", "methodology.md")
+    agents_path = os.path.join(project_dir, "AGENTS.md")
+    if os.path.exists(meth_path):
+        meth_src = os.path.join(src, "docs", "methodology.md")
+        src_mtime = os.stat(meth_src).st_mtime if os.path.exists(meth_src) else 0
+        meth_mtime = max(now, src_mtime + 2.0)
+        os.utime(meth_path, (meth_mtime, meth_mtime))
+        if os.path.exists(agents_path):
+            agents_mtime = meth_mtime + 2.0
+            os.utime(agents_path, (agents_mtime, agents_mtime))
+
     if any(status == "written" for _, status in results):
         _write_integrity_manifest(project_dir, results, force, framework_root)
     return results

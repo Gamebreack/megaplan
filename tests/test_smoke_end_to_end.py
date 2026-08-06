@@ -779,18 +779,16 @@ def test_review_packet_runs_through_the_installed_cli_and_succeeds(smoke):
     assert "None — item is clean." in out, out
 
 
-def test_finding_selftest_fails_after_the_first_legitimate_edit(smoke):
-    """B-B2.B1: the integrity manifest hashes the files the user must edit.
+def test_selftest_passes_after_legitimate_user_edits(smoke):
+    """E-B3: The integrity manifest presence-checks user-owned files.
 
-    Adding one backlog row and one glossary term — the documented first step of
-    using megaplan — makes `megaplan selftest` fail for good.
+    Adding backlog rows and glossary terms — the documented first steps of
+    using megaplan — leaves `megaplan selftest` passing (exit code 0).
     """
     label = "selftest-after-authoring-an-item"
     out = smoke.out(label)
-    assert smoke.rc(label) != 0, out
-    assert "hash mismatch" in out, out
-    assert "docs/megaplan/backlog.md" in out, out
-    assert "docs/megaplan/glossary.md" in out, out
+    assert smoke.rc(label) == 0, out
+    assert "selftest OK" in out, out
 
 
 def test_regenerating_agents_md_in_a_project_changes_nothing(smoke):

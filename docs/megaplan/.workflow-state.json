@@ -152,5 +152,16 @@
     ],
     "sha": "62357c334c359c734176e2ec4fc43f9c0cdc1ee9",
     "recorded_at_commit": "62357c334c359c734176e2ec4fc43f9c0cdc1ee9"
+  },
+  "E-B3": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_bootstrap.py::test_manifest_splits_framework_owned_hashes_and_user_owned_presence",
+      "tests/test_bootstrap.py::test_editing_user_owned_file_leaves_selftest_passing"
+    ],
+    "sha": "5182234846d90fb711da03c3f2d55d5e7be22396",
+    "recorded_at_commit": "5182234846d90fb711da03c3f2d55d5e7be22396"
   }
 }

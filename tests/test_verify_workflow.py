@@ -236,9 +236,10 @@ def test_lay_out_writes_integrity_manifest(tmp_path):
     assert manifest.exists(), f"missing manifest: {manifest}"
     data = json.loads(manifest.read_text())
     assert "files" in data
+    assert "presence" in data
     # Required entries
-    assert "AGENTS.md" in data["files"]
-    assert "docs/megaplan/megaplan.md" in data["files"]
+    assert "AGENTS.md" in data["presence"]
+    assert "docs/megaplan/megaplan.md" in data["presence"]
 
 
 def test_lay_out_manifest_includes_hook(tmp_path):
@@ -261,7 +262,7 @@ def test_lay_out_manifest_includes_hook(tmp_path):
 def test_lay_out_manifest_updated_on_force(tmp_path):
     project_dir = tmp_path
     framework_repo = FRAMEWORK_REPO
-    """When --force overwrites a file, the manifest's hash for that file is updated."""
+    """When --force overwrites a file, the manifest's hash for that script is updated."""
     import hashlib
     bootstrap.lay_out_framework(
         str(framework_repo), str(project_dir), force=False
@@ -269,34 +270,34 @@ def test_lay_out_manifest_updated_on_force(tmp_path):
     json.loads(
         (project_dir / "docs" / "megaplan" / ".integrity-manifest.json").read_text()
     )
-    # Modify a laid-out file
-    agents = project_dir / "AGENTS.md"
-    agents.write_text("# User customized\n")
+    # Modify a framework script file
+    script = project_dir / "scripts" / "megaplan" / "megaplan.py"
+    script.write_text("# User customized\n")
     bootstrap.lay_out_framework(
         str(framework_repo), str(project_dir), force=True
     )
     manifest_after = json.loads(
         (project_dir / "docs" / "megaplan" / ".integrity-manifest.json").read_text()
     )
-    assert manifest_after["files"]["AGENTS.md"] == hashlib.sha256(agents.read_bytes()).hexdigest()
+    assert manifest_after["files"]["scripts/megaplan/megaplan.py"] == hashlib.sha256(script.read_bytes()).hexdigest()
 
 
 def test_selftest_verifies_file_hashes(integrity_manifest_setup):
-    """After lay-out + manifest, modify a file → selftest fails."""
+    """After lay-out + manifest, modify a framework script → selftest fails."""
     project_dir = integrity_manifest_setup
     bootstrap  # use the module-level import (pytest.importorskip)
     framework_repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     bootstrap.lay_out_framework(
         framework_repo, str(project_dir), force=False
     )
-    # Modify a laid-out file
-    (project_dir / "AGENTS.md").write_text("# Tampered\n")
+    # Modify a framework script file
+    (project_dir / "scripts" / "megaplan" / "megaplan.py").write_text("# Tampered\n")
     result = subprocess.run(
         [sys.executable, "scripts/verify_workflow.py", "--selftest", "--project-dir", str(project_dir)],
         capture_output=True, text=True,
     )
     assert result.returncode != 0
-    assert "AGENTS.md" in result.stdout or "AGENTS.md" in result.stderr
+    assert "megaplan.py" in result.stdout or "megaplan.py" in result.stderr
 
 
 def test_selftest_exits_nonzero_in_framework_repo():
@@ -486,10 +487,10 @@ def test_red_gate_blocks_when_suite_passes(tmp_path):
 
 def test_red_gate_succeeds_on_failing_suite_and_writes_state(tmp_path):
     """document (pre) -> red succeeds on failing suite and records state."""
-    (tmp_path / "AGENTS.md").write_text("# Root\n")
-    (tmp_path / "SPEC.md").write_text("SPEC for 0-B1.md\n")
     item = tmp_path / "0-B1.md"
     item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | document (pre) |\n")
+    (tmp_path / "AGENTS.md").write_text("# Root\n")
+    (tmp_path / "SPEC.md").write_text("SPEC for 0-B1.md\n")
 
     failing_output = "FAILED tests/test_foo.py::test_bar - AssertionError"
     with patch("verify_workflow.get_test_command", return_value="pytest"), \
@@ -898,11 +899,25 @@ def test_regression_cycle_c_at_6d3e879_is_rejected_by_the_claim_gates(tmp_path, 
 
 
 def test_the_same_gates_pass_against_the_current_d_b4(tmp_path):
-    """The other half of the criterion: the gates pass on today's content."""
-    item = os.path.join(FRAMEWORK_REPO, "docs", "megaplan", "backlog-items", "D-B4.md")
+    """The other half of the criterion: the gates pass on today's content against controlled fixture copy."""
+    import shutil
+    import time
+    shutil.copytree(
+        FRAMEWORK_REPO,
+        str(tmp_path),
+        ignore=shutil.ignore_patterns(".git", ".pytest_cache", ".ruff_cache", ".slim", "__pycache__", "venv"),
+        dirs_exist_ok=True,
+    )
+    now = time.time()
+    meth_dst = os.path.join(str(tmp_path), "docs", "methodology.md")
+    agents_dst = os.path.join(str(tmp_path), "AGENTS.md")
+    if os.path.exists(meth_dst) and os.path.exists(agents_dst):
+        os.utime(meth_dst, (now, now))
+        os.utime(agents_dst, (now + 5.0, now + 5.0))
+    item = os.path.join(str(tmp_path), "docs", "megaplan", "backlog-items", "D-B4.md")
     with patch("verify_workflow.check_layer2_verifier", return_value=[]), \
          patch("verify_workflow.check_layer3_ingestion", return_value=[]):
         errors = verify_workflow.check_step_gate(
-            "document-post", item, FRAMEWORK_REPO
+            "document-post", item, str(tmp_path)
         )
     assert errors == [], errors

@@ -31,6 +31,7 @@ Verify the install any time with the unified CLI runner:
 ```bash
 python scripts/megaplan/megaplan.py selftest
 # expected: "selftest OK: Megaplan install is internally consistent."
+# (verifies framework script SHA-256 integrity and user document file presence)
 ```
 
 ### Windows
