@@ -4,6 +4,7 @@ Covers B4: pipe-args in the one-liner, harness compatibility table,
 self-test exit code, next-steps content, and marketplace install paths.
 """
 import re
+import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -544,9 +545,26 @@ def test_d_b12_notes_carry_the_core_loc_arithmetic():
     assert sum(per_file.values()) == total, (
         f"core-loc arithmetic does not add up: {sum(per_file.values())} != {total}"
     )
+    # D-B12.B1: compare against D-B12's closing commit in git history, not the live tree,
+    # so historical measurement verification does not freeze future script modifications.
+    git_log_res = subprocess.run(
+        ["git", "log", "-1", "--format=%H", "--", "docs/megaplan/backlog-items/D-B12.md"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    commit_sha = git_log_res.stdout.strip()
     for rel, claimed in per_file.items():
-        actual = len((REPO_ROOT / rel).read_text().splitlines())
-        assert actual == claimed, f"{rel}: table says {claimed}, file has {actual}"
+        show_res = subprocess.run(
+            ["git", "show", f"{commit_sha}:{rel}"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        actual = len(show_res.stdout.splitlines())
+        assert actual == claimed, f"{rel} at commit {commit_sha[:7]}: table says {claimed}, commit had {actual}"
 
 
 def test_readme_documents_git_as_a_prerequisite():

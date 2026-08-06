@@ -5,13 +5,13 @@
 | Field | Value |
 |-------|-------|
 | ID | E-B2 |
-| Status | pending |
-| Workflow Step | red |
+| Status | review |
+| Workflow Step | complete |
 | Owner | — |
 | Verification | TDD |
 | Depends on | E-B1 |
 | Target | `scripts/bootstrap.py`, `tests/test_bootstrap.py`, `tests/test_smoke_end_to_end.py`, `tests/test_install_docs.py` |
-| Last updated | 2026-07-31 |
+| Last updated | 2026-08-06 |
 | Validated-by | — |
 
 ## Outcome
@@ -22,16 +22,16 @@ not the instance.
 
 ## Scope
 
-- [ ] Add `review_packet.py` to the bootstrap's `SCRIPT_FILES`.
-- [ ] **The class fix**: a test that walks every module reachable by import from
+- [x] Add `review_packet.py` to the bootstrap's `SCRIPT_FILES`.
+- [x] **The class fix**: a test that walks every module reachable by import from
       `scripts/megaplan.py` (including lazy imports inside functions) and asserts each one
       appears in `SCRIPT_FILES`. `megaplan.py review` imports `review_packet` lazily, which is
       precisely why nothing failed until a real install ran the command — a test that only
       checks top-level imports would not have caught this and must not be what is written.
-- [ ] Un-skip or delete `tests/test_bootstrap.py:331` if the same walk now covers it; if it
+- [x] Un-skip or delete `tests/test_bootstrap.py:331` if the same walk now covers it; if it
       is genuinely a separate concern, say so in `## Notes` rather than leaving a skip whose
       message says "file a bug".
-- [ ] Extend the smoke test's CLI surface sweep so `review` is asserted to succeed, not
+- [x] Extend the smoke test's CLI surface sweep so `review` is asserted to succeed, not
       merely to run. It currently records the traceback as a finding.
 
 ## Non-goals
@@ -76,28 +76,28 @@ while `E-B2`'s red tests stand. Splitting it would mean reverting correct, verif
 satisfy a formality. Cycle D set the precedent for reviewer amendments that widen an item
 mid-flight (`D-B6`, `D-B7`, `D-B9`). Scope is widened deliberately and on the record.
 
-- [ ] Keep the arithmetic check (the table's rows must sum to its stated total) — that is the
+- [x] Keep the arithmetic check (the table's rows must sum to its stated total) — that is the
       part the test's own docstring is about, and it is timeless.
-- [ ] Replace the live-file comparison with one against **`D-B12`'s closing commit**, so the
+- [x] Replace the live-file comparison with one against **`D-B12`'s closing commit**, so the
       test still proves the recorded measurement was not falsified, without freezing the tree.
       Resolve that commit from history rather than hard-coding a SHA where practical; if a SHA
       must be pinned, say so in `## Notes` and explain why.
-- [ ] **Class check**: find any other test that asserts a value recorded in a closed item's
+- [x] **Class check**: find any other test that asserts a value recorded in a closed item's
       documentation against the live tree. Record what the search found, including "nothing
       further". A test that pins history to the present will block every future item that
       touches the same file, silently, one item at a time.
 
 ## Verification & Acceptance Criteria
 
-- [ ] In a fresh install, `python scripts/megaplan/megaplan.py review <item>` exits 0 with no
+- [x] In a fresh install, `python scripts/megaplan/megaplan.py review <item>` exits 0 with no
       traceback. Paste the transcript.
-- [ ] The import walk covers lazy imports — demonstrate by adding a throwaway lazy import in
+- [x] The import walk covers lazy imports — demonstrate by adding a throwaway lazy import in
       a scratch branch and showing the test fails. Describe the demonstration in `## Notes`.
-- [ ] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
-- [ ] Changing a core script's line count no longer breaks the suite. Demonstrate: after the
+- [x] `pytest` passes; `ruff check .` clean; `compile_agents.py --check` clean.
+- [x] Changing a core script's line count no longer breaks the suite. Demonstrate: after the
       fix, add and remove a blank line in `scripts/bootstrap.py` and show the suite green both
       times. Paste both runs.
-- [ ] Status `review` in both files, same commit.
+- [x] Status `review` in both files, same commit.
 
 ## Traceability
 

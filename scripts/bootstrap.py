@@ -52,6 +52,7 @@ SCRIPT_FILES = [
     "setup_hooks.py",
     "megaplan.py",
     "bootstrap.py",
+    "review_packet.py",
 ]
 MANIFEST_REL = ("docs", "megaplan", ".integrity-manifest.json")
 
