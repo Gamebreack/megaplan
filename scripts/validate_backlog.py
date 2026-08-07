@@ -648,20 +648,6 @@ def validate_tree(project_root, run_verifier=False):
                     except Exception as e:
                         errors.append(f"Could not read SPEC.md: {e}")
 
-                if verify_workflow is not None:
-                    norm_step = verify_workflow.get_workflow_step(detail_metadata)
-                    if norm_step:
-                        gate_errors = verify_workflow.check_step_gate(
-                            norm_step,
-                            detail_path,
-                            project_root,
-                            run_verifier=run_verifier,
-                        )
-                        for err in gate_errors:
-                            if "Layer 1" not in err:
-                                errors.append(
-                                    f"Workflow gate error for {item_id} at step '{norm_step}': {err}"
-                                )
 
         # Keep track of status for cycle gating
         cycle, _ = parse_id_parts(item_id)

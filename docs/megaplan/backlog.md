@@ -61,9 +61,11 @@ explicitly.
 | E-B5 | A status change is read from `## Metadata`, not from a diff line | review | — | E-B1 | [E-B5](backlog-items/E-B5.md) |
 | E-B6 | A suite that ran no tests is not a red | review | — | E-B1 | [E-B6](backlog-items/E-B6.md) |
 | E-B7 | A collection error is per-test evidence | review | — | E-B6 | [E-B7](backlog-items/E-B7.md) |
-| E-B8 | The hook runs the gate; validation is read-only; a timeout is not a failure | pending | — | E-B1 | [E-B8](backlog-items/E-B8.md) |
+| E-B8 | Validation is read-only; a timeout is not a failure | review | — | E-B1 | [E-B8](backlog-items/E-B8.md) |
 | E-B9 | `Validated-by` must be operator-authored | pending | — | E-B1, E-B5 | [E-B9](backlog-items/E-B9.md) |
 | E-B10 | An unanswered question blocks early; a ruled failure is representable | pending | — | E-B1, E-B9 | [E-B10](backlog-items/E-B10.md) |
 | E-B11 | The shipped template and the false criterion | pending | — | E-B1 | [E-B11](backlog-items/E-B11.md) |
 | E-B12 | The documented front door, end to end | pending | — | E-B2, E-B3, E-B4, E-B5, E-B6, E-B7, E-B8, E-B9, E-B10, E-B11 | [E-B12](backlog-items/E-B12.md) |
 | E-B13 | The other two dependency checks | review | — | E-B1 | [E-B13](backlog-items/E-B13.md) |
+| E-B14 | The pre-commit hook has a documented bypass | pending | — | E-B1 | [E-B14](backlog-items/E-B14.md) |
+| E-B15 | The pre-commit hook runs the gate | pending | — | E-B1, E-B14 | [E-B15](backlog-items/E-B15.md) |

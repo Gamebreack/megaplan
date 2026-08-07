@@ -115,7 +115,7 @@ def test_check_step_gate_red():
 """
     with patch("builtins.open", mock_open(read_data=b_item_content_with_test_plan)), \
          patch("verify_workflow.load_workflow_state", return_value={"A-B1": {"step": "red", "test_cmd": "pytest", "verification": "tdd"}}), \
-         patch("verify_workflow.run_command", return_value=(True, "PASSED", "")):
+         patch("verify_workflow.run_command_full", return_value=(True, "PASSED", "", 0)):
         errors = verify_workflow.check_step_gate("red", "docs/megaplan/backlog-items/A-B1.md", "repo_root")
         assert len(errors) == 0
 
@@ -557,6 +557,26 @@ def test_collection_error_records_module_node_id():
     assert "advisory:" not in buf.getvalue()
 
 
+def test_timed_out_command_reports_timeout_not_test_failure(tmp_path):
+    """E-B8: A timed-out command reports timeout, not 'Tests failed'."""
+    item = tmp_path / "0-B1.md"
+    item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n\n## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover |\n")
+    verify_workflow.save_workflow_state(str(tmp_path), {"0-B1": {"step": "red", "test_cmd": "pytest", "verification": "tdd"}})
+
+    with patch("verify_workflow.run_command_full", return_value=(False, "", "test command timed out after 120s", -2)):
+        errors = verify_workflow.check_step_gate("red", str(item), str(tmp_path))
+        assert any("timed out after" in err for err in errors)
+        assert not any("Tests failed for red" in err for err in errors)
+
+
+def test_timeout_read_from_config(tmp_path):
+    """E-B8: The timeout is read from configuration (.megaplan.json verifiers.timeout)."""
+    cfg = tmp_path / ".megaplan.json"
+    cfg.write_text('{"verifiers": {"timeout": 45}}')
+    timeout = verify_workflow.get_configured_timeout(str(tmp_path))
+    assert timeout == 45.0
+
+
 def test_green_gate_blocks_without_red_record(tmp_path):
     """red -> green blocks when no red record exists."""
     item = tmp_path / "0-B1.md"
@@ -582,7 +602,7 @@ def test_green_gate_passes_when_tests_pass(tmp_path):
     item.write_text("# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n\n## Test plan\n| Level | File | Intent |\n|---|---|---|\n| Unit | test.py | Cover |\n")
     verify_workflow.save_workflow_state(str(tmp_path), {"0-B1": {"step": "red", "test_cmd": "pytest", "verification": "tdd"}})
 
-    with patch("verify_workflow.run_command", return_value=(True, "PASSED", "")):
+    with patch("verify_workflow.run_command_full", return_value=(True, "PASSED", "", 0)):
         errors = verify_workflow.check_step_gate("red", str(item), str(tmp_path))
         assert errors == []
 

@@ -111,14 +111,44 @@ def get_next_step(current_step):
     return None
 
 
-def run_command_full(cmd, cwd=None):
+DEFAULT_TIMEOUT = 120.0
+
+# Distinct from -1 (generic failure) so callers can tell "the command ran and
+# failed" from "the command never finished". Reporting a timeout as a test
+# failure names the wrong cause, which is worse than no check at all.
+TIMEOUT_RETURNCODE = -2
+
+
+def get_configured_timeout(repo_root, default=DEFAULT_TIMEOUT):
+    """Seconds allowed for a verification command, from `.megaplan.json`.
+
+    Read from the same `verifiers` block that carries the command overrides, so
+    a project tunes its runner and its patience in one place. A missing,
+    unparseable or non-positive value falls back to `default`.
+    """
+    raw = load_custom_verifiers(repo_root).get("timeout")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+def run_command_full(cmd, cwd=None, timeout=None):
+    if timeout is None:
+        timeout = get_configured_timeout(cwd or ".")
     try:
         result = subprocess.run(
-            cmd, shell=True, capture_output=True, text=True, timeout=120, cwd=cwd
+            cmd, shell=True, capture_output=True, text=True, timeout=timeout, cwd=cwd
         )
         return result.returncode == 0, result.stdout, result.stderr, result.returncode
     except subprocess.TimeoutExpired:
-        return False, "", "Command timed out after 120 seconds", -1
+        return (
+            False,
+            "",
+            f"test command timed out after {timeout:g}s",
+            TIMEOUT_RETURNCODE,
+        )
     except Exception as e:
         return False, "", str(e), -1
 
@@ -126,6 +156,21 @@ def run_command_full(cmd, cwd=None):
 def run_command(cmd, cwd=None):
     success, stdout, stderr, _ = run_command_full(cmd, cwd=cwd)
     return success, stdout, stderr
+
+
+def describe_command_failure(cmd, stderr, returncode, failure_msg):
+    """Name the actual cause of a failed verification command.
+
+    A timeout and a genuine failure are different facts, and reporting one as
+    the other sends the reader to fix the wrong thing.
+    """
+    if returncode == TIMEOUT_RETURNCODE:
+        return (
+            f"{stderr.strip()} ({cmd}) — this is a timeout, not a failure. "
+            "Raise `verifiers.timeout` in `.megaplan.json` if the command "
+            "legitimately needs longer."
+        )
+    return f"{failure_msg} ({cmd})"
 
 
 def check_layer1_spec(b_item_path, repo_root):
@@ -607,9 +652,17 @@ def check_step_gate(current_step, b_item_path, repo_root, run_verifier=False):
                 if not cmd:
                     errors.append("Gate FAIL: No test runner found for project.")
                 else:
-                    success, stdout, stderr = run_command(cmd, cwd=repo_root)
+                    success, stdout, stderr, rc = run_command_full(cmd, cwd=repo_root)
                     if not success:
-                        errors.append(f"Gate FAIL: Tests failed for red -> green transition ({cmd})")
+                        errors.append(
+                            "Gate FAIL: "
+                            + describe_command_failure(
+                                cmd,
+                                stderr,
+                                rc,
+                                "Tests failed for red -> green transition",
+                            )
+                        )
 
     elif current_step == "green":
         verifier_errors = check_layer2_verifier(

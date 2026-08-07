@@ -208,5 +208,16 @@
     ],
     "sha": "98f1bd6e7ede95454d81ff65f35a4c7a02576a72",
     "recorded_at_commit": "98f1bd6e7ede95454d81ff65f35a4c7a02576a72"
+  },
+  "E-B8": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_verify_workflow.py::test_timed_out_command_reports_timeout_not_test_failure",
+      "tests/test_verify_workflow.py::test_timeout_read_from_config"
+    ],
+    "sha": "7724e34e56eb60098f98ec8d0dd962bfae6f2be7",
+    "recorded_at_commit": "7724e34e56eb60098f98ec8d0dd962bfae6f2be7"
   }
 }

@@ -932,3 +932,55 @@ def test_glossary_map_path_with_underscore_resolves(tmp_path):
 
     errors = validate_backlog.validate_glossary(str(tmp_path))
     assert not any("not found" in e for e in errors), errors
+
+
+def test_validate_tree_on_in_progress_item_runs_no_subprocess(tmp_path):
+    """E-B8: validate_tree checks record only; in-progress item runs no subprocess."""
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+
+    (backlog_dir / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        "| 0-B1 | x | in-progress | — | — | [0-B1](backlog-items/0-B1.md) |\n"
+    )
+    (items_dir / "0-B1.md").write_text(
+        "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        "| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n"
+    )
+    (backlog_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+
+    with patch("subprocess.run") as mock_sub:
+        errors = validate_backlog.validate_tree(str(tmp_path))
+        assert errors == []
+        mock_sub.assert_not_called()
+
+
+def test_validating_own_repo_does_not_recurse(tmp_path):
+    """E-B8: Validating own repo with in-progress item completes pure record check without recursion."""
+    backlog_dir = tmp_path / "docs" / "megaplan"
+    backlog_dir.mkdir(parents=True)
+    items_dir = backlog_dir / "backlog-items"
+    items_dir.mkdir()
+
+    (backlog_dir / "backlog.md").write_text(
+        "# Backlog\n\n## Index\n| ID | Title | Status | Owner | Depends on | Detail |\n"
+        "|----|-------|--------|-------|------------|--------|\n"
+        "| 0-B1 | x | in-progress | — | — | [0-B1](backlog-items/0-B1.md) |\n"
+    )
+    (items_dir / "0-B1.md").write_text(
+        "# 0-B1\n\n## Metadata\n| Field | Value |\n|---|---|\n"
+        "| ID | 0-B1 |\n| Status | in-progress |\n| Workflow Step | red |\n"
+    )
+    (backlog_dir / "glossary.md").write_text(
+        "# Glossary\n\n## Terms\n\n| Term | Definition |\n|---|---|\n| X | Y |\n"
+    )
+
+    with patch("subprocess.run") as mock_sub:
+        errors = validate_backlog.validate_tree(str(tmp_path))
+        assert errors == []
+        mock_sub.assert_not_called()
