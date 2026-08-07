@@ -344,14 +344,20 @@ def _requests_skip(title, message):
     return any(line.strip() == SKIP_TOKEN for line in message.splitlines())
 
 
-def _record_bypass(repo_root, message):
-    """Append the bypass to `docs/megaplan/.hook-bypass.log`."""
+def _record_bypass(repo_root, message, hook="commit-msg"):
+    """Append the bypass to `docs/megaplan/.hook-bypass.log`.
+
+    One ledger for both hatches. `hook` names which gate was skipped, so a
+    reader can tell a message-format bypass from a validation bypass.
+    """
     log_path = os.path.join(repo_root, BYPASS_LOG_REL)
     try:
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
         head = _git_out(repo_root, "rev-parse", "--short", "HEAD").strip() or "unknown"
+        lines = message.strip().splitlines()
+        summary = lines[0] if lines else "(no message)"
         with open(log_path, "a", encoding="utf-8") as f:
-            f.write(f"{head}\t{SKIP_TOKEN}\t{message.strip().splitlines()[0]}\n")
+            f.write(f"{head}\t{hook}\t{SKIP_TOKEN}\t{summary}\n")
     except OSError:
         pass  # never block a commit because the log could not be written
     return log_path
@@ -707,7 +713,24 @@ def main():
         metavar="MSGFILE",
         help="Run the commit-msg gate against MSGFILE (used by the git hook).",
     )
+    parser.add_argument(
+        "--record-bypass",
+        metavar="HOOK",
+        help="Record that HOOK was bypassed, then exit 0 (used by the git hook).",
+    )
     args = parser.parse_args()
+
+    if args.record_bypass:
+        # The pre-commit hook runs before the commit message exists, so there is
+        # nothing truthful to put in the summary column. Say so rather than
+        # logging the *previous* commit's subject, which reads as if that commit
+        # were the one bypassed.
+        _record_bypass(
+            args.project_root,
+            "(pre-commit runs before the message exists)",
+            hook=args.record_bypass,
+        )
+        sys.exit(0)
 
     if args.commit_msg:
         sys.exit(check_commit_msg(args.commit_msg, args.project_root))

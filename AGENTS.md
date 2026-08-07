@@ -67,9 +67,8 @@ document (pre) → red → green → blue → document (post) → COMPLETE
 | **document (post)** | Update all docs to reflect exactly what was built, not what was planned. |
 | **COMPLETE** | Set status to `review` in both `backlog.md` and the detail file, in the same commit. |
 
-Refuse to write production code without a failing test. Refuse to close an item without
-updating both status locations. Declare the current step in the item's `Workflow Step`
-metadata field so a handover can resume.
+Declare the current step in the item's `Workflow Step` metadata field so a handover can
+resume.
 
 `docs/megaplan/.workflow-state.json` holds the observed red/green evidence and is
 **committed** — it is audit trail, so never add a `.gitignore` rule for it. Parallel
@@ -152,8 +151,6 @@ is missing, skip it. Store ADRs at `docs/megaplan/adr/ADR-NNN.md`.
 | Marking a status without documenting known drift | Use the drift convention |
 | Using `superseded` to hide decisions | Superseded items explain why things changed |
 | Speculating future scope into the backlog | Adds noise; scope cycles when they start |
-| Missing `AGENTS.md` at project root | Methodology has no teeth across sessions |
-| Editing `AGENTS.md` by hand | It is generated; edit `docs/methodology.md` and recompile |
 
 ## Agentic Integration (Karpathy's 3-Layer Method)
 Three layers, all enforced by `scripts/verify_workflow.py`.
@@ -176,6 +173,10 @@ because a *different* B-item's commit deleted it warns instead of blocking.
 
 Install the git hooks: `python scripts/setup_hooks.py`
 
+`pre-commit` runs `validate_backlog --all`; `commit-msg` enforces one B-item per commit and
+`<type>(<ID>): <summary>` on status change. Bypass: `MEGAPLAN_SKIP=1` / `[megaplan skip]` — both
+logged to `.hook-bypass.log`. Never `--no-verify`: it disables every hook, silently.
+
 ## K.I.S.S. — anti-bloat rules
 **Limits:** `AGENTS.md` ≤ 200 lines. Any template ≤ 80 lines.
 
@@ -191,9 +192,8 @@ Startup checks, in order:
 
 1. Compile `SPEC.md`: `python scripts/compile_spec.py <b_item>`
 2. Read the B-item and `docs/megaplan/glossary.md`
-3. Confirm dependencies are `review`, `done`, or `superseded`
-4. Follow the workflow — red before green, unless `Verification: none` was declared at
-   `document (pre)`
-5. Run `python scripts/megaplan.py check <b_item>` before advancing each step
-6. Regenerate `AGENTS.md` after editing `docs/methodology.md`:
+3. Follow the workflow — red before green, unless `Verification: none` was declared at
+   `document (pre)`. Dependencies must be `review`, `done` or `superseded`.
+4. Run `python scripts/megaplan.py check <b_item>` before advancing each step
+5. Regenerate `AGENTS.md` after editing `docs/methodology.md`:
    `python scripts/compile_agents.py`

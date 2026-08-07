@@ -36,16 +36,26 @@ fi
 
 EXIT_CODE=0
 
+VALIDATOR="$REPO_ROOT/scripts/megaplan/validate_backlog.py"
+if [ ! -f "$VALIDATOR" ]; then
+    VALIDATOR="$REPO_ROOT/scripts/validate_backlog.py"
+fi
+
+# The escape hatch. Loud and recorded, so a bypass is a visible decision rather
+# than a silent one. `--no-verify` would disable every hook including the
+# honesty gates; this disables exactly one and leaves a trail.
+if [ "$MEGAPLAN_SKIP" = "1" ]; then
+    echo "WARNING: MEGAPLAN_SKIP=1 — pre-commit validation was BYPASSED." >&2
+    echo "         Recorded in docs/megaplan/.hook-bypass.log" >&2
+    python3 "$VALIDATOR" "$REPO_ROOT" --record-bypass pre-commit >/dev/null 2>&1 || true
+    exit 0
+fi
+
 if [ -f "$REPO_ROOT/docs/megaplan/backlog.md" ]; then
     echo "Megaplan: Validating every docs/megaplan/ tree and active workflow gates..."
     ARGS="--all"
     if [ "$MEGAPLAN_RUN_VERIFIER" = "1" ]; then
         ARGS="$ARGS --run-verifier"
-    fi
-
-    VALIDATOR="$REPO_ROOT/scripts/megaplan/validate_backlog.py"
-    if [ ! -f "$VALIDATOR" ]; then
-        VALIDATOR="$REPO_ROOT/scripts/validate_backlog.py"
     fi
 
     if ! python3 "$VALIDATOR" "$REPO_ROOT" $ARGS 2>&1; then

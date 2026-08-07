@@ -219,5 +219,16 @@
     ],
     "sha": "7724e34e56eb60098f98ec8d0dd962bfae6f2be7",
     "recorded_at_commit": "7724e34e56eb60098f98ec8d0dd962bfae6f2be7"
+  },
+  "E-B14": {
+    "step": "red",
+    "verification": "tdd",
+    "test_cmd": "pytest",
+    "failing": [
+      "tests/test_setup_hooks.py::test_megaplan_skip_allows_the_pre_commit_hook_to_be_bypassed",
+      "tests/test_setup_hooks.py::test_pre_commit_bypass_is_recorded_in_the_log"
+    ],
+    "sha": "01b8a4bfb1a1f53aedfe1c3de8e972b2cb6803ab",
+    "recorded_at_commit": "01b8a4bfb1a1f53aedfe1c3de8e972b2cb6803ab"
   }
 }

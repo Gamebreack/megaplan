@@ -259,3 +259,83 @@ def test_fenced_code_block_quoting_status_does_not_count_as_status_change(repo, 
     assert changed == set(), f"expected no status changes, got {changed}"
     rc, output = _check(repo, "docs: add code block\n", capsys)
     assert rc == 0, output
+
+
+# --------------------------------------------------------------------------- #
+# E-B14: the pre-commit hook has a documented bypass
+# --------------------------------------------------------------------------- #
+
+
+def _install_framework(repo_path):
+    """Lay out the scripts the hook needs, then install the hooks.
+
+    Without the scripts the hook dies with `can't open file` and blocks for the
+    wrong reason — which would make every assertion below pass vacuously.
+    """
+    scripts = repo_path / "scripts" / "megaplan"
+    scripts.mkdir(parents=True, exist_ok=True)
+    for name in ("validate_backlog.py", "_mdparse.py", "verify_workflow.py"):
+        (scripts / name).write_bytes(
+            open(os.path.join(REPO_ROOT, "scripts", name), "rb").read()
+        )
+    setup_hooks.install_hooks(str(repo_path), force=True)
+
+
+def _commit_all(repo_path, message, env=None):
+    """Attempt a real commit through the installed hooks. Returns (rc, output)."""
+    full_env = dict(os.environ)
+    full_env.pop("MEGAPLAN_SKIP", None)
+    if env:
+        full_env.update(env)
+    subprocess.run(["git", "add", "-A"], cwd=str(repo_path), check=True,
+                   capture_output=True, text=True)
+    res = subprocess.run(["git", "commit", "-m", message], cwd=str(repo_path),
+                         capture_output=True, text=True, env=full_env)
+    return res.returncode, res.stdout + res.stderr
+
+
+def _break_validation(repo_path):
+    """Orphan a detail file so `validate_backlog --all` fails."""
+    (repo_path / "docs" / "megaplan" / "backlog-items" / "D-B9.md").write_text(
+        _item("D-B9", "pending")
+    )
+
+
+def test_pre_commit_blocks_when_validation_fails(repo):
+    """Baseline: without a bypass, a broken tree blocks the commit."""
+    _install_framework(repo)
+    _break_validation(repo)
+    rc, output = _commit_all(repo, "chore: try to commit a broken tree")
+    assert rc != 0, output
+
+
+def test_megaplan_skip_allows_the_pre_commit_hook_to_be_bypassed(repo):
+    """E-B14: MEGAPLAN_SKIP=1 lets the commit through and says so loudly."""
+    _install_framework(repo)
+    _break_validation(repo)
+    rc, output = _commit_all(repo, "chore: bypass the gate",
+                             env={"MEGAPLAN_SKIP": "1"})
+    assert rc == 0, output
+    assert "MEGAPLAN_SKIP" in output or "bypass" in output.lower(), output
+
+
+def test_pre_commit_bypass_is_recorded_in_the_log(repo):
+    """E-B14: the bypass leaves a record in the same ledger as the commit-msg hatch."""
+    _install_framework(repo)
+    _break_validation(repo)
+    rc, output = _commit_all(repo, "chore: bypass and record",
+                             env={"MEGAPLAN_SKIP": "1"})
+    assert rc == 0, output
+    log = repo / "docs" / "megaplan" / ".hook-bypass.log"
+    assert log.exists(), f"no bypass log written. commit output:\n{output}"
+    assert "pre-commit" in log.read_text()
+
+
+@pytest.mark.parametrize("value", ["0", ""])
+def test_a_non_one_megaplan_skip_is_not_a_bypass(repo, value):
+    """E-B14: only an explicit `1` bypasses. Anything else runs the hook."""
+    _install_framework(repo)
+    _break_validation(repo)
+    rc, output = _commit_all(repo, "chore: not a bypass",
+                             env={"MEGAPLAN_SKIP": value})
+    assert rc != 0, f"MEGAPLAN_SKIP={value!r} must not bypass. Output:\n{output}"
