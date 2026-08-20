@@ -1,9 +1,3 @@
 __pycache__/
 *.pyc
 .slim/deepwork/
-SPEC.md
-scripts/megaplan/
-docs/megaplan/.integrity-manifest.json
-
-# commit-msg gate bypass record
-docs/megaplan/.hook-bypass.log

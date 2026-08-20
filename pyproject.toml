@@ -1,5 +1,0 @@
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-markers = [
-    "slow: drives the installed product end to end in a throwaway project (D-B12)",
-]
