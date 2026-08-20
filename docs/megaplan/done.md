@@ -1,6 +1,7 @@
 # Done
 
-Written by the operator. One line per finished item. Append-only.
+Only the operator writes in this file. One line per finished item; append only. An item is not
+finished until its line is here.
 
 | ID | Date | Verified |
 |---|---|---|

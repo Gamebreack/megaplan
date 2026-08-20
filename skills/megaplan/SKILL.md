@@ -12,8 +12,9 @@ Two roles. The **operator** is the human who owns the project: they answer the i
 scope, and decide when something is finished. The **agent** does everything else — running the
 interview, writing and updating every file here, and running attacks when asked.
 
-Below, "you" is the agent. The four interview questions are written in the operator's voice, so
-inside them "you" is whoever the question names.
+Below, "you" is the agent. Inside the four interview questions you are speaking to the operator, so
+there "you" is the operator and "I" is you. The operator answers questions 1 to 3; you answer
+question 4 yourself.
 
 ## Files
 
@@ -30,6 +31,9 @@ placeholders and delete any row marked as an example. Don't redesign the section
 
 Read `backlog.md` to find the item, then load that item's file and work from it. Never load every
 item file to work on one.
+
+A `superseded` item keeps its row and its file while something still points at it. When nothing does,
+delete both — it never earns a `done.md` line, so nothing else will clear it.
 
 IDs are a `b` and a zero-padded number: `b01`, `b02`. The next one is one past the highest that
 appears in either `backlog.md` or `done.md` — a finished item keeps its ID forever, even though its
@@ -78,13 +82,13 @@ create the file and move the detail into it.
 ## The item file
 
 ```
-# b01: title
+# <id>: <title>
 ## Outcome         what, and how the operator will know
 ## Scope           checkbox list — always rewritten to current truth
 ## Touches         question 2's answer, with file:line
 ## Not touching    question 2's negatives, plus question 3, plus the restatement
 ## Cut             question 4's answer, in your voice
-## Log             dated appends: what happened, what broke, commit SHAs
+## Log             dated appends: what happened, what broke, the commit SHA where there was one
 ## Attack          review findings, when the operator asks for one
 ```
 
@@ -108,6 +112,9 @@ this already done" without reading every item file.
 Once it is there, do the rest in one commit: edit `megaplan.md` under "what already exists" if the
 item changed what exists, delete the row from `backlog.md`, and delete the item file. The deleted
 file stays reachable in git history.
+
+The first item in a repo is the exception: it creates these files, so its own output lands in
+`megaplan.md` as it is written rather than at finish.
 
 ## The glossary
 

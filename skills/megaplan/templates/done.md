@@ -5,4 +5,5 @@ finished until its line is here.
 
 | ID | Date | Verified |
 |---|---|---|
+<!-- example row, delete this line on adoption -->
 | <id> | <YYYY-MM-DD> | <one sentence on what you verified> |
