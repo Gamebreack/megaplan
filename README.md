@@ -6,7 +6,7 @@ An agent starts every session with no memory of the last one. Megaplan's answer 
 scope of a piece of work out loud, write the agreement down, and keep it somewhere small enough that
 the next session actually reads it.
 
-There is nothing to install and nothing to run. It is a skill and five markdown files.
+There is no installer and nothing to run. It is a skill and five markdown templates.
 
 ## How it works
 
@@ -23,7 +23,7 @@ adversarial review of an item before any code is written, or of the implementati
 | File | Holds |
 |---|---|
 | `docs/megaplan/backlog.md` | Index of live work, one row per item |
-| `docs/megaplan/backlog-items/b01.md` | One file per item, for items that need one |
+| `docs/megaplan/backlog-items/<id>.md` | One file per item, for items that need one |
 | `docs/megaplan/megaplan.md` | What the project is, and what already exists in it |
 | `docs/megaplan/done.md` | What you have confirmed finished |
 | `docs/megaplan/glossary.md` | The project's domain terms |
@@ -33,22 +33,24 @@ a line in `megaplan.md` — so the index stays a picture of live work rather tha
 
 ## Adopting it
 
-Put the skill where your agent will find it:
+Give your agent this repo's URL and tell it to install the megaplan skill:
 
-```bash
-git clone https://github.com/Gamebreack/megaplan.git
-ln -s "$PWD/megaplan/skills/megaplan" ~/.claude/skills/megaplan
+```
+https://github.com/Gamebreack/megaplan
 ```
 
-Then, in whatever repo you want to use it in, invoke the `megaplan` skill. It runs the interview and
-writes the five files from `skills/megaplan/templates/`.
+It reads the repo, works out where your harness keeps skills, and puts it there. The repo is public,
+so nothing needs authenticating.
+
+Then, in the repo you want to use it in, tell the agent to use the megaplan skill. It runs the
+interview and writes the documents into `docs/megaplan/`.
 
 This works the same whether the repo is empty or already has months of work in it. In a repo with
 existing work the backlog still starts empty — what is already built gets described in
 `megaplan.md`, and only work you intend to do next becomes an item.
 
-## The authority
+## Where the details are
 
-`skills/megaplan/SKILL.md` is the methodology. It is the product, and it is the file to read if you
-want to know how any of this is meant to go. Everything else in this repo is either a template or
-megaplan's own backlog, kept here because it uses itself.
+`skills/megaplan/SKILL.md` is the methodology, and it is the product. Read it for the exact rules the
+agent follows. Everything else here is either a template or megaplan's own backlog, kept because it
+uses itself.
