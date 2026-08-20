@@ -8,6 +8,10 @@ description: Plan-tracking methodology for software projects. Use when starting 
 Documents, not machinery. Nothing here runs. The value is an agreed scope written down where the
 next session can find it.
 
+Two roles. The **operator** is the human who owns the project: they answer the interview, confirm
+scope, and decide when something is finished. Everything else is the agent's. Below, "you" is the
+agent unless it is inside a question the agent asks.
+
 ## Files
 
 ```
@@ -23,15 +27,15 @@ Templates for all five are in `templates/`. Copy, don't reason over them.
 The index orients. One item file is what you work from — never load the whole backlog to do one
 item.
 
-IDs are flat and zero-padded: `b01`, `b02`.
+IDs are a `b` and a zero-padded number: `b01`, `b02`.
 
 ## Setting up a repo
 
 Same in an empty repo and one with work already in it: run the interview, then write the files.
 
-In a repo that already has work, `megaplan.md` gets two extra sections — `## What already exists`
-(as-built, naming real artifacts and the negatives) and `## Was / Now / Why` (a table reconciling
-intended design against what the code does).
+In a repo that already has work, `megaplan.md` gets a `## What already exists` section — as-built,
+naming real artifacts and the negatives. Describe what the code does now, not what it was once meant
+to do.
 
 **Existing work gets no backlog rows.** Work the operator intends to do becomes an item. Everything
 else is a line under "what already exists", or nothing.
@@ -83,14 +87,13 @@ An attack finding that needs its own work becomes a new item, not an amendment t
 
 ## When an item finishes
 
-Three things, one commit:
+The operator writes one line in `done.md` — ID, date, one sentence on what they verified. That line
+is what makes an item finished; it is the record of what got done, and the cheapest answer to "is
+this already done" without reading every item file.
 
-1. One line in `done.md` — ID, date, one sentence on what was verified.
-2. One line in `megaplan.md` under "what already exists", if the item changed what exists.
-3. The row leaves `backlog.md` and the item file is deleted. Git has it.
-
-The operator writes the `done.md` line. It is the record of what got done and the cheapest answer to
-"is this already finished" — better than inferring it from item files or from `git log`.
+Once it is there, you do the rest in one commit: add a line to `megaplan.md` under "what already
+exists" if the item changed what exists, delete the row from `backlog.md`, and delete the item file.
+Git keeps it.
 
 ## The glossary
 
@@ -105,7 +108,7 @@ Two rules keep it honest:
 
 ## Adversarial review
 
-Two modes. The operator asks for one by name; neither is automatic and nothing blocks on them.
+Two modes. The operator asks for one by name; neither runs on its own.
 
 **Attack the item** — before code. Is the scope right, is the premise wrong, what is missing, what
 will this collide with.
@@ -117,5 +120,8 @@ Spawn subagents with the item file as their brief. Findings go under `## Attack`
 
 ## Statuses
 
-`pending`, `in-progress`, `review`, `done`, `superseded`. `review` means the work is believed
-complete and is waiting on the operator to look.
+Defined once, in the `backlog.md` template, because that is the file they appear in. Don't restate
+them anywhere else.
+
+`superseded` is the one that needs saying here: a superseded item keeps its row and its file, because
+something still points at it. Finished items are the ones that leave.

@@ -21,6 +21,4 @@ There is nothing to install and nothing to run.
 
 ## History
 
-This repo is the second version. The first was a 19,564-line framework of gate scripts, a test
-suite, generated docs and git hooks; it is in git history at tag `pre-v2`. Nothing from it is
-required to use what is here.
+An earlier and much larger version of this repo is in git history at tag `pre-v2`.

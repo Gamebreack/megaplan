@@ -17,4 +17,4 @@ exists, row deleted. This file is live work only.
 
 | ID | Title | Status | Depends on | Detail |
 |---|---|---|---|---|
-| b01 | Cut megaplan to a skill and five documents | review | — | [b01](backlog-items/b01.md) |
+| b01 | Megaplan as a skill and five documents | review | — | [b01](backlog-items/b01.md) |
