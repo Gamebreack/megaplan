@@ -23,7 +23,7 @@ Templates for all five are in `templates/`. Copy, don't reason over them.
 The index orients. One item file is what you work from — never load the whole backlog to do one
 item.
 
-IDs are flat and zero-padded: `b01`, `b02`. No cycle letter.
+IDs are flat and zero-padded: `b01`, `b02`.
 
 ## Setting up a repo
 
