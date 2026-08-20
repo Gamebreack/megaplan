@@ -11,15 +11,16 @@ The methodology itself lives in `skills/megaplan/SKILL.md`. That file is the pro
 ## What already exists
 
 - `skills/megaplan/SKILL.md` — the methodology: the interview, the item-file shape, the finish rule,
-  the two attack modes. Installed by handing an agent this repo's URL.
+  the two attack modes.
 - `skills/megaplan/templates/` — five templates copied into a project on adoption: `backlog.md`,
   `backlog-item.md`, `megaplan.md`, `done.md`, `glossary.md`.
 - `README.md` — the front page: what this is and how to adopt it.
 - This repo uses itself. `docs/megaplan/` is megaplan's own backlog.
 
-There is nothing to install and nothing to run.
+There is no installer and nothing to run.
 
-An earlier and much larger version of this repo is in git history at tag `pre-v2`, local-only until
-pushed.
+Nothing here is pushed. The public URL still serves the version before this work — 110 files with a
+bootstrap script and a test suite. An earlier and much larger version is in git history at tag
+`pre-v2`, local-only until pushed.
 
 When an item changes what exists, edit the line it affects rather than appending a new one.

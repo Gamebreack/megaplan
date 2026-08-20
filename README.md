@@ -29,8 +29,8 @@ adversarial review of an item before any code is written, or of the implementati
 | `docs/megaplan/glossary.md` | The project's domain terms |
 
 Finished items leave the index. You write one line in `done.md` confirming what you verified; the
-agent then updates `megaplan.md` if the item changed what exists, and deletes the row — so the index
-stays a picture of live work rather than a growing archive.
+agent then updates `megaplan.md` if the item changed what exists, and deletes both the row and the
+item file — so the index stays a picture of live work rather than a growing archive.
 
 ## Adopting it
 

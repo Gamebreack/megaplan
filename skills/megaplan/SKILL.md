@@ -12,9 +12,9 @@ Two roles. The **operator** is the human who owns the project: they answer the i
 scope, and decide when something is finished. The **agent** does everything else — running the
 interview, writing and updating every file here, and running attacks when asked.
 
-Below, "you" is the agent. Inside the four interview questions you are speaking to the operator, so
-there "you" is the operator and "I" is you. The operator answers questions 1 to 3; you answer
-question 4 yourself.
+Below, "you" is the agent. In each numbered interview question, the **bolded** part is what you say
+to the operator — inside it "you" is the operator and "I" is you. Everything else, including the
+notes under a question, is addressed to you.
 
 ## Files
 
@@ -32,12 +32,15 @@ placeholders and delete any row marked as an example. Don't redesign the section
 Read `backlog.md` to find the item, then load that item's file and work from it. Never load every
 item file to work on one.
 
-A `superseded` item keeps its row and its file while something still points at it. When nothing does,
-delete both — it never earns a `done.md` line, so nothing else will clear it.
+A `superseded` item leaves the backlog the same way a finished one does: ask the operator for its
+`done.md` line, saying what replaced it, then delete the row and the file.
 
 IDs are a `b` and a zero-padded number: `b01`, `b02`. The next one is one past the highest that
-appears in either `backlog.md` or `done.md` — a finished item keeps its ID forever, even though its
-row and file are gone.
+appears in either `backlog.md` or `done.md`. Every item that leaves the backlog leaves its ID in
+`done.md`, so an ID is never reused.
+
+Set the row to `in-progress` when you start work on it, `review` when you believe it is complete,
+and `superseded` when something replaces it. The operator decides what is finished.
 
 ## Setting up a repo
 
@@ -60,9 +63,9 @@ Keep asking until every answer names something checkable: a file, a path, an obs
 "It should work better" is not an answer.
 
 1. **What outcome, and how will you know it happened?**
-2. **What already exists that this touches?** Take the answer in prose, then find the `file:line`
-   yourself and read it back to confirm. Include the negatives — "no new tables", "not touching the
-   migration path".
+2. **What already exists that this touches?** Take the answer in prose, then go find where it lives
+   — `file:line` for code, the section for a document — and read it back to confirm. Include the
+   negatives — "no new tables", "not touching the migration path".
 3. **What's out?**
 4. **What did I cut from what you asked for, and what do you lose?** Ask this of yourself and
    answer it yourself, about your own proposal. Not a rejected alternative — a subtraction from what
@@ -85,12 +88,16 @@ create the file and move the detail into it.
 # <id>: <title>
 ## Outcome         what, and how the operator will know
 ## Scope           checkbox list — always rewritten to current truth
-## Touches         question 2's answer, with file:line
+## Touches         question 2's answer — paths, plus file:line where it is code
 ## Not touching    question 2's negatives, plus question 3, plus the restatement
 ## Cut             question 4's answer, in your voice
 ## Log             dated appends: what happened, what broke, the commit SHA where there was one
 ## Attack          review findings, when the operator asks for one
 ```
+
+**`## Touches` names paths.** Add a line number only where it points at code and the line is the
+point. A pointer into a document goes stale the moment the document is edited, which is usually the
+same commit.
 
 **`## Scope` is never appended to.** Rewrite it to say what is true now, and put every change in the
 `## Log` as one dated line. Keep each fact in one place: a second copy never gets updated, and that
@@ -100,7 +107,8 @@ is how an item ends up claiming finished and unfinished at the same time.
 An unticked one cannot tell you whether the work never started or finished and was never ticked.
 Record what happened, not what was intended.
 
-An attack finding that needs its own work becomes a new item, not an amendment to this one.
+An attack finding against a finished item becomes a new item. A finding against work still in
+progress is fixed where it is and recorded in that item's `## Log`.
 
 ## When an item finishes
 

@@ -12,7 +12,7 @@ Rewrite this whole list to current truth whenever scope changes; never append an
 
 ## Touches
 
-- `<path>:<line>` — <why>
+- `<path>` — <why; add `:<line>` where it points at code>
 
 ## Not touching
 
