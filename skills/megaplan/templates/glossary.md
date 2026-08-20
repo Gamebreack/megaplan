@@ -6,3 +6,4 @@ A rename edits the existing row. If a term's code pointer no longer resolves, de
 
 | Term | Meaning | Lives in |
 |---|---|---|
+| <term> | <one-line meaning> | `<path>:<line>` |

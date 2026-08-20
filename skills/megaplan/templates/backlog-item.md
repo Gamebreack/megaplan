@@ -6,7 +6,9 @@
 
 ## Scope
 
-- [ ] <Rewritten to current truth whenever it changes. Never append an amendment here.>
+- [ ] <one step>
+
+Rewrite this whole list to current truth whenever scope changes; never append an amendment here.
 
 ## Touches
 
