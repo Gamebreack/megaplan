@@ -4,7 +4,7 @@
 #
 # Guards run on the current checkout and, when pre-commit exports the pushed range
 # (PRE_COMMIT_FROM_REF and PRE_COMMIT_TO_REF, pre-commit 4.x, pre-push stage), also on
-# the commits being pushed: .env paths, a root CONTEXT.md and added home-path lines
+# the commits being pushed: .env paths, a root CONTEXT.md, docs/megaplan/ and added home-path lines
 # anywhere in that range.
 # A new branch has no usable from-ref, so the range is the commits not reachable from
 # any remote-tracking ref. Without the variables (manual run) only the checkout is checked.
@@ -56,19 +56,19 @@ if [ -n "$from" ] && [ -n "$to" ] && ! [[ "$to" =~ ^0+$ ]]; then
   fi
 fi
 
-echo "== tracked .env files and root CONTEXT.md =="
+echo "== tracked .env files, root CONTEXT.md, and docs/megaplan/ =="
 git ls-files -z >"$tmp"
 if scan paths; then
-  echo ".env files and a root CONTEXT.md must not be tracked" >&2
+  echo ".env files, root CONTEXT.md, and docs/megaplan/ must not be tracked" >&2
   exit 1
 fi
 
 if [ "${#RANGE[@]}" -gt 0 ]; then
-  echo "== .env files and root CONTEXT.md in pushed commits =="
+  echo "== .env files, root CONTEXT.md, and docs/megaplan/ in pushed commits =="
   git rev-list "${RANGE[@]}" |
     git diff-tree --stdin --root -r -z --no-commit-id --name-only --no-renames --cc --diff-filter=ACMRT --no-color >"$tmp"
   if scan paths; then
-    echo ".env files and a root CONTEXT.md must not be pushed (present in the pushed commits)" >&2
+    echo ".env files, root CONTEXT.md, and docs/megaplan/ must not be pushed (present in the pushed commits)" >&2
     exit 1
   fi
 fi

@@ -104,6 +104,14 @@ class ValidateTests(unittest.TestCase):
         self.set_description('"Too short."')
         self.assertReports(validate.check_frontmatter, "description")
 
+    def test_max_length_description_passes(self):
+        self.set_description('"' + ("a" * 1024) + '"')
+        self.assertEqual([], self.errors(validate.check_frontmatter))
+
+    def test_overlong_description_fails(self):
+        self.set_description('"' + ("a" * 1025) + '"')
+        self.assertReports(validate.check_frontmatter, "too long")
+
     def test_unquoted_colon_space_fails(self):
         self.set_description("Does a thing: and then another thing, long enough to pass.")
         self.assertReports(validate.check_frontmatter, 'contains ": "')
@@ -144,6 +152,17 @@ class ValidateTests(unittest.TestCase):
         (self.root / SKILL).write_text((self.root / SKILL).read_text(encoding="utf-8")
                                        + "\n[x](missing.md)\n", encoding="utf-8")
         self.assertReports(validate.check_links, "broken link")
+
+    def test_valid_link_with_title_passes(self):
+        path = self.root / "CONTRIBUTING.md"
+        path.write_text(path.read_text(encoding="utf-8") + '\n[guide](README.md "Guide")\n',
+                        encoding="utf-8")
+        self.assertEqual([], self.errors(validate.check_links))
+
+    def test_broken_link_with_title_fails(self):
+        (self.root / SKILL).write_text((self.root / SKILL).read_text(encoding="utf-8")
+                                       + '\n[guide](missing.md "Guide")\n', encoding="utf-8")
+        self.assertReports(validate.check_links, "broken link missing.md")
 
 
 if __name__ == "__main__":

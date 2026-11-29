@@ -25,7 +25,7 @@ SKILL_DIR = Path("skills/megaplan")
 SKILL = SKILL_DIR / "SKILL.md"
 TEMPLATES_DIR = SKILL_DIR / "templates"
 
-LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
 
 
 def read(root: Path, rel: Path) -> str:
@@ -117,8 +117,12 @@ def check_frontmatter(root: Path) -> list[str]:
             errors.append(f"{SKILL}: missing {key}")
     if "name" in fields and fields["name"] != SKILL_DIR.name:
         errors.append(f"{SKILL}: name is {fields['name']!r}, expected {SKILL_DIR.name!r}")
-    if "description" in fields and len(fields["description"].strip()) < 40:
-        errors.append(f"{SKILL}: description is too short")
+    if "description" in fields:
+        desc_len = len(fields["description"].strip())
+        if desc_len < 40:
+            errors.append(f"{SKILL}: description is too short")
+        elif desc_len > 1024:
+            errors.append(f"{SKILL}: description is too long ({desc_len} chars, max 1024)")
     return errors
 
 

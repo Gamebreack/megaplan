@@ -9,7 +9,7 @@ prints signature text into the stream), which would corrupt parsing.
 
 Modes (exit 0 = hit, printed to stdout; 1 = no hit; 2 = usage error or any crash, fail closed):
   paths  NUL-separated paths (`git ls-files -z`, or `git diff-tree --name-only -z`): print the
-         forbidden ones (a .env file anywhere, or a root CONTEXT.md).
+         forbidden ones (a .env file anywhere, a root CONTEXT.md, or docs/megaplan/).
   grep   `git grep -n -I -z -E <candidate regex>` output (path NUL line NUL text LF):
          print hits where the home-path lookbehind also holds.
   added  `git diff-tree -p --cc` patch text: print added lines that hold a home path.
@@ -21,7 +21,7 @@ import sys
 
 # Same rule as the no-absolute-home-path hook in .pre-commit-config.yaml.
 HOME = re.compile(rb"(?<![A-Za-z0-9._~-])(/home/|/Users/)[A-Za-z0-9._-]+")
-FORBIDDEN = re.compile(rb"(^|/)\.env(\..*)?$|^CONTEXT\.md$", re.DOTALL)
+FORBIDDEN = re.compile(rb"(^|/)\.env(\..*)?$|^CONTEXT\.md$|^docs/megaplan/", re.DOTALL)
 
 
 def forbidden_paths(data):

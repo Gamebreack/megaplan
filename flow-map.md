@@ -2,7 +2,7 @@
 
 The path through the `megaplan` skill, from A (agent starting a task) to B (operator reviewing completion). Source: `skills/megaplan/SKILL.md`.
 
-> **Status:** verified against skill behavior. Current release: v2.0.0.
+> **Status:** verified against skill behavior. Releases: see [CHANGELOG.md](CHANGELOG.md).
 
 ## 1. Scoping and entry paths
 
@@ -107,4 +107,4 @@ flowchart TD
 | Templates | `skills/megaplan/templates/` |
 | Checks & Tests | `scripts/validate.py`, `tests/` |
 
-Updated 2026-11-29 · Megaplan v2.0.0 docs release
+Updated 2026-11-29 · See [CHANGELOG.md](CHANGELOG.md) for releases
