@@ -60,7 +60,7 @@ flowchart LR
     D["<b>Done ledger</b><br/>docs/megaplan/done.md"]
 
     I -->|"create row"| B
-    I -->|"create item"| F
+    B -.->|"when needed"| F
     F -->|"boundary needed"| A
     F -->|"review & finish"| D
     D -->|"remove row"| B

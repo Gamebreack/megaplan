@@ -165,6 +165,28 @@ class TemplateTests(unittest.TestCase):
                 self.assertReports(f"missing heading {heading!r}")
         path.write_text(saved, encoding="utf-8")
 
+    def test_done_missing_table_header_fails(self):
+        path = self.root / TEMPLATES_DIR / "done.md"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("| ID | Date | Verified |", "| ID | Date |", 1), encoding="utf-8")
+        self.assertReports("| ID | Date | Verified |")
+
+    def test_glossary_missing_table_header_fails(self):
+        path = self.root / TEMPLATES_DIR / "glossary.md"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(text.replace("| Term | Meaning | Lives in |", "| Term | Meaning |", 1),
+                        encoding="utf-8")
+        self.assertReports("| Term | Meaning | Lives in |")
+
+    def test_megaplan_missing_heading_fails(self):
+        path = self.root / TEMPLATES_DIR / "megaplan.md"
+        saved = path.read_text(encoding="utf-8")
+        for heading in validate.MEGAPLAN_HEADINGS:
+            with self.subTest(heading=heading):
+                path.write_text(saved.replace(heading, "## Replaced", 1), encoding="utf-8")
+                self.assertReports(f"missing heading {heading!r}")
+        path.write_text(saved, encoding="utf-8")
+
     def test_template_b01_bracket_link_fails(self):
         path = self.root / TEMPLATES_DIR / "backlog.md"
         path.write_text(path.read_text(encoding="utf-8") + "\n| [b01] | example |\n", encoding="utf-8")

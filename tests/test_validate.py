@@ -164,6 +164,17 @@ class ValidateTests(unittest.TestCase):
                                        + '\n[guide](missing.md "Guide")\n', encoding="utf-8")
         self.assertReports(validate.check_links, "broken link missing.md")
 
+    def test_valid_reference_link_passes(self):
+        path = self.root / "CONTRIBUTING.md"
+        path.write_text(path.read_text(encoding="utf-8") + "\n[guide][docs]\n\n[docs]: README.md\n",
+                        encoding="utf-8")
+        self.assertEqual([], self.errors(validate.check_links))
+
+    def test_broken_reference_link_fails(self):
+        (self.root / SKILL).write_text((self.root / SKILL).read_text(encoding="utf-8")
+                                       + "\n[guide][docs]\n\n[docs]: missing.md\n", encoding="utf-8")
+        self.assertReports(validate.check_links, "broken link missing.md")
+
 
 if __name__ == "__main__":
     unittest.main()
