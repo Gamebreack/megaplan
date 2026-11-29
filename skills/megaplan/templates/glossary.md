@@ -1,10 +1,9 @@
 # Glossary
 
-Domain terms only — the vocabulary of the problem, not of the methodology.
-
-A rename edits the existing row. If a term's code pointer no longer resolves, delete the row.
+<!-- Optional: domain terms only (the vocabulary of the problem, not methodology). -->
+<!-- Rules: a rename edits the existing row; if a term's code pointer no longer resolves, delete the row. -->
 
 | Term | Meaning | Lives in |
 |---|---|---|
-<!-- example row, delete this line on adoption -->
-| <term> | <one-line meaning> | `<path>:<line>` |
+<!-- example row, delete on adoption -->
+| <term> | <one-line domain meaning> | `<path>:<line>` |

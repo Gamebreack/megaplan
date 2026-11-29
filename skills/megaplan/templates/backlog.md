@@ -1,24 +1,23 @@
 # Backlog — <project>
 
-The **operator** is the human who owns this project: they answer the interview, confirm scope, and
-write `done.md`. The agent does everything else, including maintaining this file.
+<!-- Roles: the operator confirms scope and writes done.md; the agent maintains this file and item files. -->
+<!-- IDs: b01, b02 — one past highest in backlog.md or done.md, never reused. -->
 
 ## Statuses
 
 | Status | Meaning |
 |---|---|
-| `pending` | Defined, not started |
-| `in-progress` | Being worked now |
-| `review` | Believed complete, waiting on the operator |
-| `superseded` | Replaced by another item, and not delivered |
+| `pending` | Scoped, not started |
+| `in-progress` | Actively being worked |
+| `blocked` | Waiting on an external dependency or decision |
+| `review` | Implementation and checks done, waiting on operator |
+| `superseded` | Replaced by another item, not delivered |
 
-An item leaves this file when the operator writes its line in `done.md` — whether it was finished or
-superseded. The agent then edits `megaplan.md` under "what already exists" if the item changed what
-exists, and deletes both the row here and the item file. This file is live work only.
+<!-- Finish rule: once the operator writes the done.md line, update megaplan.md if present, remove the row here, and either delete the item file (if git-tracked) or move it to docs/megaplan/archive/ (if git-excluded). -->
 
 ## Index
 
 | ID | Title | Status | Item file |
 |---|---|---|---|
-<!-- example row, delete this line on adoption -->
-| <id> | <title, or the whole outcome when there is no item file> | pending | <link to the item file, or —> |
+<!-- example row, delete on adoption -->
+| `<id>` | <title, or full outcome when fileless> | pending | <path to item file, or —> |
