@@ -23,6 +23,10 @@ WIN_WSL_LINES = (
     ("win_fwd", "see C:/" + "Users/alice/proj\n"),
     ("wsl", "see /mnt/c/" + "Users/alice/proj\n"),
 )
+UNICODE_HOME_LINES = (
+    ("unix_unicode", "see /" + "home/élise/project\n"),
+    ("win_unicode", "see C:\\" + "Users\\李\\project\n"),
+)
 
 
 # Isolated HOME/XDG so user config is never read, even by git older than 2.32
@@ -191,6 +195,16 @@ class PrePushGuards(unittest.TestCase):
 
     def test_windows_and_wsl_home_paths_in_checkout_and_range(self):
         for name, line in WIN_WSL_LINES:
+            with self.subTest(name=name):
+                base = self.git("rev-parse", "HEAD")
+                self.commit({"a.md": line}, "add " + name)
+                self.assertEqual(self.run_hook(), 1)
+                self.remove("a.md", "rm " + name)
+                self.assertEqual(self.run_hook(), 0)
+                self.assertEqual(self.run_range(base), 1)
+
+    def test_unicode_home_paths_in_checkout_and_range(self):
+        for name, line in UNICODE_HOME_LINES:
             with self.subTest(name=name):
                 base = self.git("rev-parse", "HEAD")
                 self.commit({"a.md": line}, "add " + name)
@@ -396,6 +410,15 @@ class PrePushGuards(unittest.TestCase):
         self.assertEqual(self.run_hook(PRE_COMMIT_FROM_REF="0" * 40,
                                        PRE_COMMIT_TO_REF=self.git("rev-parse", "HEAD")), 1)
 
+    def test_initial_push_with_remote_name_only_scans_root_history(self):
+        self.git("checkout", "-q", "--orphan", "fresh")
+        self.git("rm", "-rq", "--cached", ".")
+        (self.repo / "README.md").unlink()
+        self.commit({".env": "X=1\n"}, "root adds env")
+        self.remove(".env", "rm env")
+        self.assertEqual(self.run_hook(), 0)
+        self.assertEqual(self.run_hook(PRE_COMMIT_REMOTE_NAME="origin"), 1)
+
     def test_symlink_env_changed_to_file_then_deleted(self):
         os.symlink("target", self.repo / ".env")
         self.git("add", "-A")
@@ -528,6 +551,16 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(self.scan("grep", ("f\0" + "1\0see https://h" + home + "\n").encode()), 1)
         self.assertEqual(self.scan("grep", ("f\0" + "1\0see https://example.com" + home + "\n").encode()), 1)
         self.assertEqual(self.scan("grep", ("f\0" + "1\0see https://example.com" + wsl + "\n").encode()), 1)
+
+    def test_unicode_home_paths_in_helper(self):
+        unix_u = "/" + "home/élise/project"
+        win_u = "C:\\" + "Users\\李\\project"
+        self.assertEqual(self.scan("added", ("@@ -0,0 +1 @@\n+see " + unix_u + "\n").encode()), 0)
+        self.assertEqual(self.scan("added", ("@@ -0,0 +1 @@\n+see " + win_u + "\n").encode()), 0)
+        self.assertEqual(self.scan("added", ("@@ -0,0 +1 @@\n+https://host" + unix_u + "\n").encode()), 1)
+        self.assertEqual(self.scan("grep", ("f\0" + "1\0see " + unix_u + "\n").encode()), 0)
+        self.assertEqual(self.scan("grep", ("f\0" + "1\0see " + win_u + "\n").encode()), 0)
+        self.assertEqual(self.scan("grep", ("f\0" + "1\0see https://host" + unix_u + "\n").encode()), 1)
 
     def test_bad_usage_fails(self):
         self.assertEqual(self.scan("nope", b""), 2)

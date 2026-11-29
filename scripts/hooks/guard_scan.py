@@ -21,7 +21,7 @@ import sys
 
 # Same rule as the no-absolute-home-path hook in .pre-commit-config.yaml.
 HOME = re.compile(
-    rb"(?<![A-Za-z0-9._~-])(/home/|/Users/|/mnt/[A-Za-z]/Users/|[A-Za-z]:[/\\]Users[/\\])[A-Za-z0-9._-]+"
+    r"(?<![A-Za-z0-9._~-])(/home/|/Users/|/mnt/[A-Za-z]/Users/|[A-Za-z]:[/\\]Users[/\\])[\w.-]+"
 )
 FORBIDDEN = re.compile(rb"(^|/)\.env(\..*)?$|^CONTEXT\.md$|^docs/megaplan/", re.DOTALL)
 
@@ -33,7 +33,7 @@ def forbidden_paths(data):
 def grep_hits(data):
     hits = []
     for m in re.finditer(rb"([^\0]*)\0(\d+)\0([^\n]*)\n", data):
-        if HOME.search(m.group(3)):
+        if HOME.search(m.group(3).decode("utf-8", errors="surrogateescape")):
             hits.append(b":".join(m.groups()))
     return hits
 
@@ -48,7 +48,7 @@ def added_hits(data):
             cols = len(m.group(1)) - 1  # one column per parent
             continue
         if cols and len(line) >= cols and line[:cols] == b"+" * cols:
-            if HOME.search(line[cols:]):
+            if HOME.search(line[cols:].decode("utf-8", errors="surrogateescape")):
                 hits.append(line)
     return hits
 

@@ -59,6 +59,8 @@ if [ -n "$from" ] && [ -n "$to" ] && ! [[ "$to" =~ ^0+$ ]]; then
   else
     RANGE=("${from}..${to}")
   fi
+elif [ -z "$from" ] && [ -z "$to" ] && [ -n "${PRE_COMMIT_REMOTE_NAME:-}" ]; then
+  RANGE=("HEAD" --not "--remotes=${PRE_COMMIT_REMOTE_NAME}")
 fi
 
 echo "== tracked .env files, root CONTEXT.md, and docs/megaplan/ =="
@@ -81,7 +83,7 @@ fi
 echo "== absolute home paths =="
 # git grep only pre-filters (POSIX ERE); the lookbehind is applied by the helper.
 rc=0
-git grep --no-color -n -I -z -E '(/home/|/Users/|[A-Za-z]:[/\\]Users[/\\])[A-Za-z0-9._-]+' -- . "${EXCLUDES[@]}" >"$tmp" || rc=$?
+git grep --no-color -n -I -z -E '(/home/|/Users/|[A-Za-z]:[/\\]Users[/\\])' -- . "${EXCLUDES[@]}" >"$tmp" || rc=$?
 case "$rc" in
   0|1) ;;
   *) echo "home-path check could not run (git grep rc=$rc)" >&2; exit 1 ;;

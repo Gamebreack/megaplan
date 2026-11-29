@@ -26,6 +26,7 @@ SKILL = SKILL_DIR / "SKILL.md"
 TEMPLATES_DIR = SKILL_DIR / "templates"
 
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
+REF_LINK_RE = re.compile(r"^\s*\[[^\]]+\]:\s*<?([^>\s]+)>?(?:\s+.*)?$", re.M)
 
 
 def read(root: Path, rel: Path) -> str:
@@ -132,7 +133,8 @@ def check_links(root: Path) -> list[str]:
         path = root / rel
         if not path.is_file():
             continue
-        for target in LINK_RE.findall(path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for target in (*LINK_RE.findall(text), *REF_LINK_RE.findall(text)):
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
             file_part = target.split("#", 1)[0]
@@ -197,6 +199,19 @@ ADR_HEADINGS = [
     "## Boundaries",
     "## Consequences",
 ]
+MEGAPLAN_HEADINGS = [
+    "## What this is",
+    "## What already exists",
+]
+TEMPLATE_HEADINGS = (
+    ("backlog-item.md", BACKLOG_ITEM_HEADINGS),
+    ("adr.md", ADR_HEADINGS),
+    ("megaplan.md", MEGAPLAN_HEADINGS),
+)
+TEMPLATE_TABLES = (
+    ("done.md", "| ID | Date | Verified |"),
+    ("glossary.md", "| Term | Meaning | Lives in |"),
+)
 B01_RE = re.compile(r"\[b01\]|backlog-items/b01\.md")
 
 
@@ -212,14 +227,16 @@ def check_templates(root: Path) -> list[str]:
             continue
         texts[name] = path.read_text(encoding="utf-8")
 
-    if "backlog-item.md" in texts:
-        rel = TEMPLATES_DIR / "backlog-item.md"
-        text = texts["backlog-item.md"]
-        for heading in BACKLOG_ITEM_HEADINGS:
-            if not re.search("^" + re.escape(heading) + "$", text, re.M):
-                errors.append(f"{rel}: missing heading {heading!r}")
-        if "## Attack" in text:
-            errors.append(f"{rel}: must not contain '## Attack'")
+    for name, headings in TEMPLATE_HEADINGS:
+        if name in texts:
+            rel = TEMPLATES_DIR / name
+            text = texts[name]
+            for heading in headings:
+                if not re.search("^" + re.escape(heading) + "$", text, re.M):
+                    errors.append(f"{rel}: missing heading {heading!r}")
+
+    if "backlog-item.md" in texts and "## Attack" in texts["backlog-item.md"]:
+        errors.append(f"{TEMPLATES_DIR / 'backlog-item.md'}: must not contain '## Attack'")
 
     if "backlog.md" in texts:
         rel = TEMPLATES_DIR / "backlog.md"
@@ -228,12 +245,9 @@ def check_templates(root: Path) -> list[str]:
             if f"`{status}`" not in text:
                 errors.append(f"{rel}: missing status `{status}`")
 
-    if "adr.md" in texts:
-        rel = TEMPLATES_DIR / "adr.md"
-        text = texts["adr.md"]
-        for heading in ADR_HEADINGS:
-            if not re.search("^" + re.escape(heading) + "$", text, re.M):
-                errors.append(f"{rel}: missing heading {heading!r}")
+    for name, header in TEMPLATE_TABLES:
+        if name in texts and header not in texts[name]:
+            errors.append(f"{TEMPLATES_DIR / name}: missing table header {header!r}")
 
     templates_dir = root / TEMPLATES_DIR
     if templates_dir.is_dir():
