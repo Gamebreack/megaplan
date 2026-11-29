@@ -1,12 +1,13 @@
 # <project>
 
+<!-- Optional as-built snapshot: skip this file if README.md, CONTEXT.md, or a flow map already covers what exists. -->
+
 ## What this is
 
-<One paragraph: the problem, and who has it.>
+<One paragraph: the problem and who has it.>
 
 ## What already exists
 
-<As-built. Name real artifacts, and the negatives — "no new tables", "no new migrations".
-Describe what the code does now, not what it was once meant to do.>
-
-When an item changes what exists, edit the line it affects rather than appending a new one.
+<!-- Edit affected lines in place when an item changes reality; never append history here. -->
+<!-- Name real artifacts and deliberate negatives (e.g. "no migrations", "no auth layer"). -->
+<as-built summary of what the code does now>

@@ -1,1 +1,22 @@
 .slim/
+
+# Local secrets
+.env
+.env.*
+
+# Python bytecode, caches, and virtualenvs
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Logs, temporary files, backups, and editor/OS metadata
+*.log
+*.tmp
+*.bak
+*~
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
