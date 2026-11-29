@@ -21,9 +21,8 @@ flowchart TD
     S --> P1
     S --> P2
     P1 --> R
-    P1 --> F
     P2 --> R
-    P2 --> F
+    R -.->|"when needed (optional)"| F
     F -->|"boundary needed"| ADR
 
     classDef p1 fill:#dbe8f6,stroke:#4a7fb5,color:#1b221e
@@ -37,7 +36,7 @@ flowchart TD
 | Phase | In one line |
 |---|---|
 | Entry | Choose conversational interview or spec-first path based on whether a formal proposal exists. |
-| Item setup | Create backlog row and item file with outcome, scope, constraints, and acceptance criteria. |
+| Item setup | Add a backlog row (small work stays fileless with `—`), or also create an item file when needed for outcome, scope, constraints, and acceptance criteria. |
 | ADRs | Graduate architectural boundaries and invariants into version-controlled ADR files. |
 
 ## 2. Execution and pickup

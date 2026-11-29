@@ -7,7 +7,8 @@
 # the commits being pushed: .env paths, a root CONTEXT.md, docs/megaplan/ and added home-path lines
 # anywhere in that range.
 # A new branch has no usable from-ref, so the range is the commits not reachable from
-# any remote-tracking ref. Without the variables (manual run) only the checkout is checked.
+# the destination remote's tracking refs (or any remote-tracking ref when PRE_COMMIT_REMOTE_NAME
+# is unset). Without the variables (manual run) only the checkout is checked.
 # Merge commits are included (--cc: changes made by the merge itself, e.g. conflict
 # resolution; --cc rather than -m so lines merely brought in from another parent, which
 # are scanned as their own commits or already on the remote, are not re-flagged).
@@ -50,7 +51,11 @@ from="${PRE_COMMIT_FROM_REF:-}"
 to="${PRE_COMMIT_TO_REF:-}"
 if [ -n "$from" ] && [ -n "$to" ] && ! [[ "$to" =~ ^0+$ ]]; then
   if [[ "$from" =~ ^0+$ ]] || ! git rev-parse --verify --quiet "${from}^{commit}" >/dev/null; then
-    RANGE=("$to" --not --remotes)
+    if [ -n "${PRE_COMMIT_REMOTE_NAME:-}" ]; then
+      RANGE=("$to" --not "--remotes=${PRE_COMMIT_REMOTE_NAME}")
+    else
+      RANGE=("$to" --not --remotes)
+    fi
   else
     RANGE=("${from}..${to}")
   fi
@@ -76,7 +81,7 @@ fi
 echo "== absolute home paths =="
 # git grep only pre-filters (POSIX ERE); the lookbehind is applied by the helper.
 rc=0
-git grep --no-color -n -I -z -E '(/home/|/Users/)[A-Za-z0-9._-]+' -- . "${EXCLUDES[@]}" >"$tmp" || rc=$?
+git grep --no-color -n -I -z -E '(/home/|/Users/|[A-Za-z]:[/\\]Users[/\\])[A-Za-z0-9._-]+' -- . "${EXCLUDES[@]}" >"$tmp" || rc=$?
 case "$rc" in
   0|1) ;;
   *) echo "home-path check could not run (git grep rc=$rc)" >&2; exit 1 ;;
