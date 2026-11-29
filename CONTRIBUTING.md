@@ -26,6 +26,7 @@ Thanks for helping. This guide takes you from a clone to a pull request. The [ru
 CI runs these commands. They must pass before merge and before release. Python 3.9 or later.
 
 ```bash
+pre-commit run gitleaks --all-files
 MEGAPLAN_PRE_PUSH_GUARDS_ONLY=1 scripts/hooks/pre_push.sh
 scripts/check-doc-length.sh
 python3 scripts/validate.py
@@ -79,7 +80,7 @@ Hooks run on commit and on push. Fix what they report.
 | Hook | When | What it does |
 |---|---|---|
 | Secret scan (gitleaks) | commit | blocks credentials and tokens |
-| `.env` and `CONTEXT.md` guards | commit | keeps environment files and local planning out of git |
+| `.env`, `CONTEXT.md`, and `docs/megaplan/` guards | commit | keeps environment files and local planning out of git |
 | Hygiene | commit | trailing whitespace, end of file, YAML, merge markers, large files |
 | Line limits | commit | doc line limits (see AGENTS.md) |
 | Portability guard | commit | no absolute home paths |

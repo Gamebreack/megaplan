@@ -1,6 +1,6 @@
 # Megaplan — repo rules
 
-This repo holds the `megaplan` Agent Skill (plan-tracking methodology for AI coding agents: scoping items, durable ADRs, a live backlog, and resumable logs) and standard-library validation tooling. Current release: v2.0.0.
+This repo holds the `megaplan` Agent Skill (plan-tracking methodology for AI coding agents: scoping items, durable ADRs, a live backlog, and resumable logs) and standard-library validation tooling. Releases: see [CHANGELOG.md](CHANGELOG.md).
 
 ## Hard rules
 

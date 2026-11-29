@@ -63,13 +63,13 @@ repos:
         stages: [pre-commit]
 
       - id: no-local-context
-        name: local planning entry point (root CONTEXT.md) is never committed
-        entry: root CONTEXT.md stays local and git-excluded; do not commit it
+        name: local planning files (root CONTEXT.md, docs/megaplan/) are never committed
+        entry: root CONTEXT.md and docs/megaplan/ stay local and git-excluded; do not commit them
         language: fail
-        files: ^CONTEXT\.md$
+        files: (^CONTEXT\.md$|^docs/megaplan/)
         stages: [pre-commit]
 
-      # Whole-repo guards (tracked .env files and root CONTEXT.md, home paths), then the checks CI runs; does not re-invoke pre-commit (no recursion).
+      # Whole-repo guards (tracked .env files, root CONTEXT.md, docs/megaplan/, home paths), then the checks CI runs; does not re-invoke pre-commit (no recursion).
       - id: pre-push-checks
         name: pre-push checks (.env, home paths, doc length, validator, tests)
         entry: scripts/hooks/pre_push.sh

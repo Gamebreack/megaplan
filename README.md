@@ -6,7 +6,7 @@
 
 Megaplan provides a plan-tracking methodology for AI coding agents with two-tier visibility (durable ADRs committed in `docs/adr/`, ephemeral backlog & resumable logs in `docs/megaplan/`), supporting conversational or spec-first scoping and zero runtime. Documents, not machinery—built to keep shared context clear across sessions.
 
-> **Status:** v2.0.0 is the current release. See [CHANGELOG.md](CHANGELOG.md).
+> **Status:** see the latest release badge above and [CHANGELOG.md](CHANGELOG.md).
 
 ## What you get
 

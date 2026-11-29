@@ -160,6 +160,19 @@ class PrePushGuards(unittest.TestCase):
         self.assertEqual(self.run_hook(), 0)
         self.assertEqual(self.run_range(base), 1)
 
+    def test_docs_megaplan_tracked(self):
+        self.commit({"docs/megaplan/backlog.md": "# Backlog\n"}, "megaplan")
+        r = self.run_hook_full()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("must not be tracked", r.stderr)
+
+    def test_docs_megaplan_added_then_removed_in_range(self):
+        base = self.git("rev-parse", "HEAD")
+        self.commit({"docs/megaplan/backlog.md": "# Backlog\n"}, "add")
+        self.remove("docs/megaplan/backlog.md", "rm")
+        self.assertEqual(self.run_hook(), 0)
+        self.assertEqual(self.run_range(base), 1)
+
     def test_url_path_passes(self):
         self.commit({"a.md": "https://host/home/x\n"}, "url")
         self.assertEqual(self.run_hook(), 0)
@@ -462,7 +475,8 @@ class HelperTests(unittest.TestCase):
     def test_paths(self):
         self.assertEqual(self.scan("paths", b"a/.env\0b.md\0"), 0)
         self.assertEqual(self.scan("paths", b"CONTEXT.md\0"), 0)
-        self.assertEqual(self.scan("paths", b"docs/CONTEXT.md\0envoy.md\0config.env.md\0"), 1)
+        self.assertEqual(self.scan("paths", b"docs/megaplan/backlog.md\0"), 0)
+        self.assertEqual(self.scan("paths", b"docs/CONTEXT.md\0docs/megaplan-other/a.md\0envoy.md\0config.env.md\0"), 1)
 
     def test_grep_mode(self):
         home = "/" + "home/u"

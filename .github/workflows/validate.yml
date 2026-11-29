@@ -17,6 +17,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
+      - name: Run gitleaks secret scan
+        run: |
+          pip install --disable-pip-version-check pre-commit
+          pre-commit run gitleaks --all-files
       - name: Run repository guards
         run: MEGAPLAN_PRE_PUSH_GUARDS_ONLY=1 scripts/hooks/pre_push.sh
       - name: Check doc line limits
