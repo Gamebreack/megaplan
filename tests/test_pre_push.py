@@ -18,6 +18,11 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "hooks" / "pre_push.sh"
 HELPER = SCRIPT.with_name("guard_scan.py")
 HOME_LINE = "see /" + "home/someone/project\n"  # split so the repo guard ignores this file
+WIN_WSL_LINES = (
+    ("win_bs", "see C:\\" + "Users\\alice\\proj\n"),
+    ("win_fwd", "see C:/" + "Users/alice/proj\n"),
+    ("wsl", "see /mnt/c/" + "Users/alice/proj\n"),
+)
 
 
 # Isolated HOME/XDG so user config is never read, even by git older than 2.32
@@ -174,7 +179,7 @@ class PrePushGuards(unittest.TestCase):
         self.assertEqual(self.run_range(base), 1)
 
     def test_url_path_passes(self):
-        self.commit({"a.md": "https://host/home/x\n"}, "url")
+        self.commit({"a.md": "https://host/home/x\nhttps://example.com/home/u\n"}, "url")
         self.assertEqual(self.run_hook(), 0)
 
     def test_home_path_in_checkout(self):
@@ -183,6 +188,16 @@ class PrePushGuards(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("absolute home paths found", r.stderr)
         self.assertNotIn("failed", r.stderr)
+
+    def test_windows_and_wsl_home_paths_in_checkout_and_range(self):
+        for name, line in WIN_WSL_LINES:
+            with self.subTest(name=name):
+                base = self.git("rev-parse", "HEAD")
+                self.commit({"a.md": line}, "add " + name)
+                self.assertEqual(self.run_hook(), 1)
+                self.remove("a.md", "rm " + name)
+                self.assertEqual(self.run_hook(), 0)
+                self.assertEqual(self.run_range(base), 1)
 
     # pushed-range checks
     def test_range_clean(self):
@@ -241,6 +256,19 @@ class PrePushGuards(unittest.TestCase):
         self.commit({"b.md": "fine\n"}, "b")
         self.assertEqual(self.run_hook(PRE_COMMIT_FROM_REF="0" * 40,
                                        PRE_COMMIT_TO_REF=self.git("rev-parse", "HEAD")), 0)
+
+    def test_new_branch_scopes_exclusion_to_destination_remote(self):
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.commit({".env": "X=1\n"}, "add env")
+        self.remove(".env", "rm env")
+        self.git("update-ref", "refs/remotes/private/feat", "HEAD")
+        head = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.run_hook(PRE_COMMIT_FROM_REF="0" * 40,
+                                       PRE_COMMIT_TO_REF=head,
+                                       PRE_COMMIT_REMOTE_NAME="private"), 0)
+        self.assertEqual(self.run_hook(PRE_COMMIT_FROM_REF="0" * 40,
+                                       PRE_COMMIT_TO_REF=head,
+                                       PRE_COMMIT_REMOTE_NAME="origin"), 1)
 
     def test_cleanup_push_deleting_remote_bad_content_is_allowed(self):
         self.commit({".env": "X=1\n", "a.md": HOME_LINE}, "bad, already on the remote")
@@ -451,11 +479,21 @@ class HelperTests(unittest.TestCase):
     def test_added_lookbehind_cases(self):
         home = "/" + "home/u"
         users = "/" + "Users/u"
+        win_bs = "C:\\" + "Users\\alice\\proj"
+        win_fwd = "C:/" + "Users/alice/proj"
+        wsl = "/mnt/c/" + "Users/alice/proj"
         hit = lambda text: self.scan("added", ("@@ -0,0 +1 @@\n+" + text + "\n").encode())
         self.assertEqual(hit("cd " + home), 0)
         self.assertEqual(hit(users + "/x"), 0)
         self.assertEqual(hit("(" + home + ")"), 0)
+        self.assertEqual(hit(win_bs), 0)
+        self.assertEqual(hit("cd " + win_fwd), 0)
+        self.assertEqual(hit("cd " + wsl), 0)
+        self.assertEqual(hit("(" + wsl + ")"), 0)
         self.assertEqual(hit("https://host" + home + "/x"), 1)
+        self.assertEqual(hit("https://example.com" + home), 1)
+        self.assertEqual(hit("https://example.com" + wsl), 1)
+        self.assertEqual(hit("foo" + win_bs), 1)
         self.assertEqual(hit("pre" + home), 1)
         self.assertEqual(hit("a-" + home), 1)
         self.assertEqual(hit("~" + home), 1)
@@ -480,8 +518,16 @@ class HelperTests(unittest.TestCase):
 
     def test_grep_mode(self):
         home = "/" + "home/u"
+        win_bs = "C:\\" + "Users\\alice\\proj"
+        win_fwd = "C:/" + "Users/alice/proj"
+        wsl = "/mnt/c/" + "Users/alice/proj"
         self.assertEqual(self.scan("grep", ("f\0" + "1\0see " + home + "\n").encode()), 0)
+        self.assertEqual(self.scan("grep", ("f\0" + "1\0see " + win_bs + "\n").encode()), 0)
+        self.assertEqual(self.scan("grep", ("f\0" + "1\0see " + win_fwd + "\n").encode()), 0)
+        self.assertEqual(self.scan("grep", ("f\0" + "1\0see " + wsl + "\n").encode()), 0)
         self.assertEqual(self.scan("grep", ("f\0" + "1\0see https://h" + home + "\n").encode()), 1)
+        self.assertEqual(self.scan("grep", ("f\0" + "1\0see https://example.com" + home + "\n").encode()), 1)
+        self.assertEqual(self.scan("grep", ("f\0" + "1\0see https://example.com" + wsl + "\n").encode()), 1)
 
     def test_bad_usage_fails(self):
         self.assertEqual(self.scan("nope", b""), 2)

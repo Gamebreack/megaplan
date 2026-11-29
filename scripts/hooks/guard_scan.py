@@ -20,7 +20,9 @@ import re
 import sys
 
 # Same rule as the no-absolute-home-path hook in .pre-commit-config.yaml.
-HOME = re.compile(rb"(?<![A-Za-z0-9._~-])(/home/|/Users/)[A-Za-z0-9._-]+")
+HOME = re.compile(
+    rb"(?<![A-Za-z0-9._~-])(/home/|/Users/|/mnt/[A-Za-z]/Users/|[A-Za-z]:[/\\]Users[/\\])[A-Za-z0-9._-]+"
+)
 FORBIDDEN = re.compile(rb"(^|/)\.env(\..*)?$|^CONTEXT\.md$|^docs/megaplan/", re.DOTALL)
 
 

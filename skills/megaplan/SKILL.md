@@ -14,8 +14,11 @@ Two-tier visibility keeps architectural decisions durable while letting process 
 
 - **Durable boundaries (committed to git):** `docs/adr/<NNNN>-<slug>.md` for architectural
   boundaries, plus an optional shared `docs/glossary.md` for domain vocabulary.
-- **Ephemeral work (committed on solo private repos, or excluded via `.git/info/exclude` on public
-  and team repos so remotes stay clean of process logs):**
+- **Ephemeral work** (committed on solo private repos, or excluded via `.git/info/exclude` on public
+  and team repos so remotes stay clean of process logs). When switching an existing repo from
+  tracked to local-only `docs/megaplan/`, untrack the existing files from the git index
+  (`git rm -r --cached docs/megaplan/`) before relying on `.git/info/exclude`, otherwise git keeps
+  committing changes to them:
   - `docs/megaplan/backlog.md` — live work index only, one row per item
   - `docs/megaplan/backlog-items/<id>.md` — one file per item, when the item needs one
   - `docs/megaplan/done.md` — append-only ledger of finished and superseded items
