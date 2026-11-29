@@ -25,8 +25,8 @@ SKILL_DIR = Path("skills/megaplan")
 SKILL = SKILL_DIR / "SKILL.md"
 TEMPLATES_DIR = SKILL_DIR / "templates"
 
-LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
-REF_LINK_RE = re.compile(r"^\s*\[[^\]]+\]:\s*<?([^>\s]+)>?(?:\s+.*)?$", re.M)
+LINK_RE = re.compile(r"\[[^\]]*\]\((?:<([^>\n]+)>|([^)\s]+))(?:\s+[^)]*)?\)")
+REF_LINK_RE = re.compile(r"^\s*\[[^\]]+\]:\s*<?([^>\n]+?)>?(?:\s+[\"'(].*)?$", re.M)
 
 
 def read(root: Path, rel: Path) -> str:
@@ -134,7 +134,8 @@ def check_links(root: Path) -> list[str]:
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")
-        for target in (*LINK_RE.findall(text), *REF_LINK_RE.findall(text)):
+        targets = [a or b for a, b in LINK_RE.findall(text)] + REF_LINK_RE.findall(text)
+        for target in targets:
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
             file_part = target.split("#", 1)[0]

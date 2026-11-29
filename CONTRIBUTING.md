@@ -26,7 +26,7 @@ Thanks for helping. This guide takes you from a clone to a pull request. The [ru
 CI runs these commands. They must pass before merge and before release. Python 3.9 or later.
 
 ```bash
-pre-commit run gitleaks --all-files
+gitleaks dir --no-banner --redact .
 MEGAPLAN_PRE_PUSH_GUARDS_ONLY=1 scripts/hooks/pre_push.sh
 scripts/check-doc-length.sh
 python3 scripts/validate.py

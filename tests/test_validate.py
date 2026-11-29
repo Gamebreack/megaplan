@@ -175,6 +175,18 @@ class ValidateTests(unittest.TestCase):
                                        + "\n[guide][docs]\n\n[docs]: missing.md\n", encoding="utf-8")
         self.assertReports(validate.check_links, "broken link missing.md")
 
+    def test_valid_angle_bracket_link_with_spaces_passes(self):
+        (self.root / "guide file.md").write_text("# Guide\n", encoding="utf-8")
+        path = self.root / "CONTRIBUTING.md"
+        path.write_text(path.read_text(encoding="utf-8") + "\n[guide](<guide file.md>)\n",
+                        encoding="utf-8")
+        self.assertEqual([], self.errors(validate.check_links))
+
+    def test_broken_angle_bracket_link_with_spaces_fails(self):
+        (self.root / SKILL).write_text((self.root / SKILL).read_text(encoding="utf-8")
+                                       + "\n[guide](<missing file.md>)\n", encoding="utf-8")
+        self.assertReports(validate.check_links, "broken link missing file.md")
+
 
 if __name__ == "__main__":
     unittest.main()
